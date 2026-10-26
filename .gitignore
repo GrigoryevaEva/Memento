@@ -27,5 +27,13 @@ dist-ssr
 
 .eslintcache
 
+# Local agent configuration and working notes
 AGENTS.md
-docs/*
+CLAUDE.md
+.agents/
+.codex/
+.scratch/
+/docs/agents/
+/GLOSSARY.md
+/GLOSSARY-MAP.md
+/docs/adr/
