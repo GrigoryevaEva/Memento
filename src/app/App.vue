@@ -1,97 +1,147 @@
 <script setup lang="ts">
-    import { onMounted, watch } from 'vue';
+    import { onMounted } from 'vue';
     import { useRouter } from 'vue-router';
-
-    import { useAppStore } from '@/stores/app';
-    import { useAuthStore } from '@/stores/auth';
 
     import CustomButton from '@/shared/ui/components/CustomButton.vue';
     import CustomText from '@/shared/ui/components/CustomText.vue';
     import LogoContainer from '@/shared/ui/components/LogoContainer.vue';
+    import ToastContainer from '@/shared/ui/components/ToastContainer.vue';
 
     import { useBreakpoints } from '@/composables';
+    import { useAuthStore } from '@/stores';
 
     import { AUTH_PATH, HOME_PATH } from './routing/constants';
     import Navigation from './routing/Navigation.vue';
 
     const { isMobileAndTablet } = useBreakpoints();
-
     const router = useRouter();
-
     const authStore = useAuthStore();
-    const appStore = useAppStore();
 
-    onMounted(() => authStore.checkAuth());
-
-    watch(
-        () => authStore.isAuth,
-        (newValue) => {
-            if (newValue) {
-                appStore.initialize();
-                router.push(HOME_PATH);
+    onMounted(() => {
+        authStore.bindUnauthorizedHandler(() => {
+            if (router.currentRoute.value.path !== AUTH_PATH) {
+                router.push(AUTH_PATH);
             }
-        }
-    );
+        });
+    });
+
+    const handleLogout = async () => {
+        await authStore.logout();
+        await router.push(AUTH_PATH);
+    };
 </script>
 
 <template>
-    <header
-        v-if="authStore.isAuth"
-        :class="{ headerMobile: isMobileAndTablet }"
-    >
-        <LogoContainer />
-        <Navigation v-if="!isMobileAndTablet" />
-        <div class="user">
-            <CustomText
-                v-if="authStore.email"
-                class="userName"
-                :text="authStore.email"
-            />
-            <RouterLink :to="AUTH_PATH">
+    <div class="appShell">
+        <header
+            v-if="authStore.isAuthenticated"
+            class="appHeader"
+            :class="{ headerMobile: isMobileAndTablet }"
+        >
+            <RouterLink
+                :to="HOME_PATH"
+                class="logoLink"
+            >
+                <LogoContainer />
+            </RouterLink>
+
+            <Navigation v-if="!isMobileAndTablet" />
+
+            <div class="user">
+                <CustomText
+                    v-if="authStore.email"
+                    class="userName"
+                    :text="authStore.email"
+                    size="sm"
+                />
                 <CustomButton
                     icon="logout"
                     theme="transparent"
+                    aria-label="Выйти из аккаунта"
                     :shadow="false"
-                    :when-click="authStore.logout"
+                    :when-click="handleLogout"
                 />
-            </RouterLink>
-        </div>
-    </header>
+            </div>
+        </header>
 
-    <main :class="{ mainMobile: isMobileAndTablet }">
-        <RouterView />
-    </main>
+        <main
+            class="appMain"
+            :class="{
+                mainWithHeader: authStore.isAuthenticated,
+                mainMobile: isMobileAndTablet,
+                mainWithFooter: isMobileAndTablet && authStore.isAuthenticated,
+            }"
+        >
+            <div
+                v-if="!authStore.isInitialized"
+                class="bootstrapLoader"
+            >
+                <LogoContainer size="200" />
+                <CustomText
+                    class="loaderText"
+                    text="Загрузка..."
+                    size="sm"
+                />
+            </div>
+            <div
+                v-else
+                class="pageContainer"
+            >
+                <RouterView />
+            </div>
+        </main>
 
-    <footer v-if="isMobileAndTablet && authStore.isAuth">
-        <Navigation />
-    </footer>
+        <footer
+            v-if="isMobileAndTablet && authStore.isAuthenticated"
+            class="appFooter"
+        >
+            <Navigation />
+        </footer>
+
+        <ToastContainer />
+    </div>
 </template>
 
 <style scoped lang="scss">
-    header {
+    .appShell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100dvh;
+        width: 100%;
+    }
+
+    .appHeader {
         position: fixed;
+        top: 0;
         right: 0;
         left: 0;
+        z-index: 100;
 
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: var(--gap-4);
 
         height: 4rem;
-        max-width: 100vw;
-        overflow: hidden;
-
+        width: 100%;
         padding: 0 2rem;
 
-        z-index: 100;
+        background-color: var(--bg-white);
+        box-shadow: var(--shadow-sm);
+
+        .logoLink {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
 
         .user {
             display: flex;
             align-items: center;
-            gap: var(--gap-3);
+            justify-content: flex-end;
+            gap: var(--gap-2);
 
             min-width: 0;
-
             color: var(--text-purple-700);
 
             &Name {
@@ -99,54 +149,86 @@
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
+                max-width: 16rem;
             }
         }
     }
+
     .headerMobile {
         padding: 0 1rem;
 
-        .user {
-            gap: 0;
+        .userName {
+            max-width: 9rem;
         }
     }
-    main {
+
+    .appMain {
         display: flex;
         flex-direction: column;
-        gap: var(--gap-6);
-        width: 100vw;
-        min-height: max-content;
-        height: 100vh;
-
-        background-image: linear-gradient(
-            -30deg,
-            var(--bg-blue-50),
-            var(--bg-pink-50),
-            var(--bg-purple-100)
-        );
-
-        padding: 6.5rem 2.5rem;
+        flex: 1;
+        width: 100%;
+        min-height: 100dvh;
+        padding: 2rem 2.5rem;
     }
+
+    .mainWithHeader {
+        padding-top: 5.5rem;
+    }
+
     .mainMobile {
-        width: 100dvw;
-        height: 100dvh;
+        padding: 1.25rem 1rem;
 
-        padding: 5.5rem 2.5rem;
+        &.mainWithHeader {
+            padding-top: 5rem;
+        }
     }
-    footer {
+
+    .mainWithFooter {
+        padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .pageContainer {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        gap: var(--gap-6);
+
+        width: 100%;
+        max-width: 72rem;
+        margin: 0 auto;
+    }
+
+    .bootstrapLoader {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--gap-4);
+        flex: 1;
+
+        :deep(.logoContainer) {
+            flex: 0;
+        }
+
+        .loaderText {
+            color: var(--text-purple-600);
+        }
+    }
+
+    .appFooter {
         position: fixed;
         right: 0;
         left: 0;
         bottom: 0;
+        z-index: 100;
 
         display: flex;
         align-items: center;
 
-        height: 4rem;
+        min-height: 4rem;
+        padding: 0.25rem var(--padding-2) calc(0.25rem + env(safe-area-inset-bottom, 0px));
 
-        padding: 0 var(--padding-2);
-    }
-    header,
-    footer {
         background-color: var(--bg-white);
+        box-shadow: 0 -2px 8px rgb(0 0 0 / 6%);
     }
 </style>

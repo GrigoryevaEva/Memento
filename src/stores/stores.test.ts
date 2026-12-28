@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createPinia, setActivePinia } from 'pinia';
+
+import { AuthApi, CardApi, SectionApi } from '@/api';
+import type { Card, Section } from '@/domain';
+
+import { useAuthStore, useCardStore, useNotificationStore, useSectionStore } from './index';
+
+const sectionA: Section = { id: 'sec-a', name: 'English', color: 'blue' };
+const sectionB: Section = { id: 'sec-b', name: 'Poetry', color: 'pink' };
+
+const card1: Card = {
+    id: 'card-1',
+    sectionId: 'sec-a',
+    name: 'Hello',
+    text: 'Привет',
+    createdAt: 1_750_000_000_000,
+    forgetCount: 0,
+    repeatInfo: { level: 0, nextRepeat: 0 },
+};
+
+const card2: Card = {
+    id: 'card-2',
+    sectionId: 'sec-a',
+    name: 'World',
+    text: 'Мир',
+    createdAt: 1_750_000_010_000,
+    forgetCount: 1,
+    repeatInfo: { level: 1, nextRepeat: 1_700_000_000_000 },
+};
+
+describe('Pinia stores', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        vi.restoreAllMocks();
+    });
+
+    it('updates and deletes the exact card by id (no toRaw/indexOf bug)', async () => {
+        const cardStore = useCardStore();
+        cardStore.setCards([card1, card2]);
+
+        const updatedCard1: Card = { ...card1, name: 'Hello Updated' };
+        vi.spyOn(CardApi, 'updateCard').mockResolvedValueOnce(updatedCard1);
+        vi.spyOn(CardApi, 'deleteCard').mockResolvedValueOnce(undefined);
+
+        await cardStore.updateCard('card-1', { name: 'Hello Updated' });
+        expect(cardStore.cards.map((c) => c.name)).toEqual(['Hello Updated', 'World']);
+
+        await cardStore.deleteCard('card-1');
+        expect(cardStore.cards.map((c) => c.id)).toEqual(['card-2']);
+    });
+
+    it('clears sections and cards on logout and loads fresh data on next login', async () => {
+        const authStore = useAuthStore();
+        const sectionStore = useSectionStore();
+        const cardStore = useCardStore();
+
+        vi.spyOn(AuthApi, 'login').mockResolvedValueOnce({
+            id: 'u1',
+            email: 'first@example.com',
+            createdAt: 1_750_000_000_000,
+        });
+        vi.spyOn(SectionApi, 'getSections').mockResolvedValueOnce({
+            sections: [sectionA],
+            cards: [card1],
+        });
+
+        expect(await authStore.login({ email: 'first@example.com', password: 'secret' })).toBe(
+            true
+        );
+        expect(sectionStore.sections).toHaveLength(1);
+        expect(cardStore.cards).toHaveLength(1);
+
+        vi.spyOn(AuthApi, 'logout').mockResolvedValueOnce(undefined);
+        await authStore.logout();
+
+        expect(authStore.isAuthenticated).toBe(false);
+        expect(sectionStore.sections).toHaveLength(0);
+        expect(cardStore.cards).toHaveLength(0);
+
+        vi.spyOn(AuthApi, 'login').mockResolvedValueOnce({
+            id: 'u2',
+            email: 'second@example.com',
+            createdAt: 1_750_000_000_000,
+        });
+        vi.spyOn(SectionApi, 'getSections').mockResolvedValueOnce({
+            sections: [sectionB],
+            cards: [],
+        });
+
+        expect(await authStore.login({ email: 'second@example.com', password: 'secret' })).toBe(
+            true
+        );
+        expect(sectionStore.sections.map((s) => s.id)).toEqual(['sec-b']);
+        expect(cardStore.cards).toHaveLength(0);
+    });
+
+    it('deletes section together with its cards', async () => {
+        const sectionStore = useSectionStore();
+        const cardStore = useCardStore();
+
+        sectionStore.setSections([sectionA, sectionB]);
+        cardStore.setCards([card1, card2]);
+
+        vi.spyOn(SectionApi, 'deleteSection').mockResolvedValueOnce(undefined);
+        const ok = await sectionStore.deleteSection('sec-a');
+
+        expect(ok).toBe(true);
+        expect(sectionStore.sections.map((s) => s.id)).toEqual(['sec-b']);
+        expect(cardStore.cards).toHaveLength(0);
+    });
+
+    it('computes section card stats reactively', () => {
+        const cardStore = useCardStore();
+        cardStore.setCards([card1, card2]);
+
+        expect(cardStore.getSectionStats('sec-a')).toEqual({
+            total: 2,
+            newCount: 1,
+            overdueCount: 1,
+        });
+    });
+
+    it('pushes and dismisses toast notifications', () => {
+        const notifications = useNotificationStore();
+        const id = notifications.push('error', 'Ошибка сети', 0);
+        expect(notifications.items).toHaveLength(1);
+
+        notifications.dismiss(id);
+        expect(notifications.items).toHaveLength(0);
+    });
+});

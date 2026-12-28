@@ -1,75 +1,73 @@
 <script setup lang="ts">
-    import { computed, ref, toRaw, useTemplateRef, watch } from 'vue';
-
-    import { ICard, ICreateCardPayload, IUpdateCardPayload, useCardStore } from '@/stores/cards';
+    import { computed, ref, useTemplateRef, watch } from 'vue';
 
     import CustomButton from '@/shared/ui/components/CustomButton.vue';
     import CustomInput from '@/shared/ui/components/CustomInput.vue';
     import CustomText from '@/shared/ui/components/CustomText.vue';
 
+    import type { Card } from '@/domain';
+    import { useCardStore } from '@/stores';
+
     interface Props {
         sectionId: string;
-        card: ICard | null;
+        card: Card | null;
         type: 'create' | 'update';
         whenClose: () => void;
     }
 
-    const props = withDefaults(defineProps<Props>(), {});
+    const props = defineProps<Props>();
 
     const cardStore = useCardStore();
-
     const isTypeUpdate = computed(() => props.type === 'update');
-
     const cardForm = useTemplateRef('cardForm');
+
     const formData = ref({
-        sectionId: props.sectionId,
-        name: props.card?.name || '',
-        text: props.card?.text || '',
-        forgetCount: 0,
-        repeatInfo: {
-            level: 0,
-            nextRepeat: 0,
-        },
+        name: props.card?.name ?? '',
+        text: props.card?.text ?? '',
     });
+
     watch(
-        () => props.type,
-        (newValue) => {
-            if (newValue === 'create') {
-                formData.value.name = '';
-                formData.value.text = '';
+        () => [props.type, props.card] as const,
+        ([type, card]) => {
+            if (type === 'create') {
+                formData.value = { name: '', text: '' };
             } else {
-                formData.value.name = props.card?.name || '';
-                formData.value.text = props.card?.text || '';
+                formData.value = {
+                    name: card?.name ?? '',
+                    text: card?.text ?? '',
+                };
             }
         }
     );
 
     const handleClose = () => {
-        formData.value.name = '';
-        formData.value.text = '';
+        formData.value = { name: '', text: '' };
         props.whenClose();
     };
 
     const submitForm = () => {
-        if (cardForm.value) cardForm.value.requestSubmit();
+        cardForm.value?.requestSubmit();
     };
 
     const handleSubmit = async () => {
+        const name = formData.value.name.trim();
+        const text = formData.value.text.trim();
+        if (!name || !text) return;
+
+        let result = null;
         if (props.type === 'create') {
-            const data = {
-                ...toRaw(formData.value),
-            };
-            await cardStore.createCard(data as ICreateCardPayload);
-        } else {
-            if (!props.card) return;
-            console.log(formData.value.text);
-            const data = {
-                name: formData.value.name,
-                text: formData.value.text,
-            };
-            await cardStore.updateCard(props.card.id, data as IUpdateCardPayload);
+            result = await cardStore.createCard({
+                sectionId: props.sectionId,
+                name,
+                text,
+            });
+        } else if (props.card) {
+            result = await cardStore.updateCard(props.card.id, { name, text });
         }
-        if (cardStore.createState.isSuccess || cardStore.updateState.isSuccess) handleClose();
+
+        if (result) {
+            handleClose();
+        }
     };
 </script>
 
@@ -89,25 +87,23 @@
                 v-model="formData.name"
                 type="text"
                 placeholder="Название (например: А.С. Пушкин - Зимнее утро)"
+                :disabled="cardStore.isSubmitting"
                 required
             />
             <CustomInput
-                id="sectionName"
+                id="cardText"
                 v-model="formData.text"
                 is-textarea
                 type="text"
                 placeholder="Текст для запоминания..."
+                :disabled="cardStore.isSubmitting"
                 required
             />
         </form>
-        <!-- TODO -->
-        <!-- <div v-if="!isTypeUpdate">
-            <div></div>
-            <p>Карточка уже проходила повторения</p>
-        </div> -->
         <div class="buttonsContainer">
             <CustomButton
                 class="button"
+                :disabled="cardStore.isSubmitting"
                 :text="isTypeUpdate ? 'Сохранить' : 'Создать'"
                 :when-click="submitForm"
             />
@@ -116,6 +112,7 @@
                 text="Отмена"
                 theme="transparent"
                 :shadow="false"
+                :disabled="cardStore.isSubmitting"
                 :when-click="handleClose"
             />
         </div>
@@ -128,12 +125,10 @@
         flex-direction: column;
         gap: var(--gap-4);
 
+        width: 100%;
         background-color: var(--bg-white);
-
         padding: var(--padding-6);
-
         border-radius: var(--radius-3xl);
-
         box-shadow: var(--shadow-lg);
 
         .cardForm {
@@ -145,10 +140,10 @@
         .buttonsContainer {
             display: flex;
             gap: var(--gap-3);
+            flex-wrap: wrap;
 
             .button {
                 border-radius: var(--radius-3xl);
-
                 padding: var(--padding-3) var(--padding-5);
             }
 

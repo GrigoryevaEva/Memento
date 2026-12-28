@@ -3,10 +3,10 @@
 
     import { REPETITION_PATH } from '@/app/routing/constants';
 
-    import { useCardStore } from '@/stores/cards';
-
     import IconSprite from '@/shared/ui/assets/icons/IconSprite.vue';
     import CustomText from '@/shared/ui/components/CustomText.vue';
+
+    import { useCardStore } from '@/stores';
 
     const cardStore = useCardStore();
     const router = useRouter();
@@ -15,7 +15,8 @@
 </script>
 
 <template>
-    <div
+    <button
+        type="button"
         class="container"
         @click="handleTransferToRepetition"
     >
@@ -27,14 +28,14 @@
             />
             <CustomText
                 class="count"
-                :text="`Карточек: ${cardStore.getRepetitionCards().length}`"
+                :text="`Карточек: ${cardStore.dueCards.length}`"
             />
         </div>
         <IconSprite
             name="clock"
             class="icon"
         />
-    </div>
+    </button>
 </template>
 
 <style scoped lang="scss">
@@ -42,6 +43,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        width: 100%;
+        text-align: left;
 
         background-image: linear-gradient(
             0.25turn,
@@ -49,12 +52,18 @@
             var(--bg-pink-500),
             var(--bg-purple-400)
         );
-
         background-size: 200% 100%;
         background-position: 0% 0%;
 
+        border-radius: var(--radius-3xl);
+        padding: var(--padding-6);
+        box-shadow: var(--shadow-md);
+        transition: all 0.2s;
+        cursor: pointer;
+
         &:hover {
             transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
             animation: spinGradient 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
         }
 
@@ -67,20 +76,6 @@
             }
         }
 
-        border-radius: var(--radius-3xl);
-
-        padding: var(--padding-6);
-
-        box-shadow: var(--shadow-md);
-        transition: all 0.2s;
-
-        cursor: pointer;
-
-        &:hover {
-            box-shadow: var(--shadow-lg);
-            transition: all 0.2s;
-        }
-
         .containerInfo {
             display: flex;
             flex-direction: column;
@@ -89,14 +84,16 @@
             .textHeader {
                 color: var(--text-white);
             }
+
             .count {
                 color: var(--text-purple-100);
             }
         }
+
         .icon {
             height: 3rem;
             width: 3rem;
-
+            flex-shrink: 0;
             color: var(--text-white);
         }
     }

@@ -56,8 +56,8 @@
     --text-green-700: #15803d;
     --text-green-800: #166534;
 
-    --bg-lazure-100: #00D492;
-    --bg-lazure-200: #00D5BE;
+    --bg-lazure-100: #00d492;
+    --bg-lazure-200: #00d5be;
 
     /* Red - ошибки, "Не помню", удаление */
     --bg-red-100: #fee2e2;
@@ -90,37 +90,37 @@
     --border-gray-200: #e5e7eb;
 
     /* Border radius */
-    --radius-lg: 0.5rem; /* 8px - малые бейджи */
-    --radius-xl: 0.75rem; /* 12px - селекты, даты */
-    --radius-2xl: 1rem; /* 16px - поля ввода, подсветка текста */
-    --radius-3xl: 1.5rem; /* 24px - карточки, формы */
-    --radius-full: 9999px; /* кнопки */
+    --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
+    --radius-2xl: 1rem;
+    --radius-3xl: 1.5rem;
+    --radius-full: 9999px;
 
     /* Spacing */
-    --gap-1: 0.25rem; /* 8px */
-    --gap-2: 0.5rem; /* 8px */
-    --gap-3: 0.75rem; /* 12px */
-    --gap-4: 1rem; /* 16px */
+    --gap-1: 0.25rem;
+    --gap-2: 0.5rem;
+    --gap-3: 0.75rem;
+    --gap-4: 1rem;
     --gap-5: 1.25rem;
-    --gap-6: 1.5rem; /* 24px */
-    --gap-7: 2rem; /* 32px */
+    --gap-6: 1.5rem;
+    --gap-7: 2rem;
     --gap-8: 3rem;
-    --padding-2: 0.5rem; /* 8px */
-    --padding-3: 0.75rem; /* 12px */
-    --padding-4: 1rem; /* 16px */
+    --padding-2: 0.5rem;
+    --padding-3: 0.75rem;
+    --padding-4: 1rem;
     --padding-5: 1.25rem;
-    --padding-6: 1.5rem; /* 24px */
-    --padding-7: 2rem; /* 32px */
+    --padding-6: 1.5rem;
+    --padding-7: 2rem;
     --padding-8: 3rem;
 
     /* Typography */
-    --text-xs: 0.75rem; /* 12px */
-    --text-sm: 0.875rem; /* 14px */
-    --text-base: 1rem; /* 16px */
-    --text-lg: 1.125rem; /* 18px */
-    --text-xl: 1.25rem; /* 20px */
-    --text-2xl: 1.5rem; /* 24px */
-    --text-3xl: 1.875rem; /* 30px */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-3xl: 1.875rem;
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --line-height-relaxed: 1.625;
@@ -136,27 +136,40 @@
     font-family: Expressway;
     src:
         local('Expressway'),
-        local('Expressway'),
-        url('../assets/fonts/Expressway.ttf') format('opentype');
+        url('../assets/fonts/Expressway.ttf') format('truetype');
+    font-display: swap;
 }
 
 @font-face {
     font-family: Zerno;
     src:
         local('Zerno-ExtraLight'),
-        local('Zerno-ExtraLight'),
         url('../assets/fonts/Zerno-ExtraLight.otf') format('opentype');
+    font-display: swap;
 }
 
 @font-face {
     font-family: Futurespore;
     src:
         local('Futurespore-cyrillic'),
-        local('Futurespore-cyrillic'),
         url('../assets/fonts/Futurespore-cyrillic.otf') format('opentype');
+    font-display: swap;
 }
 
+html,
 body {
     color: var(--bg-purple-900);
-    font-family: Expressway;
+    font-family: Expressway, system-ui, -apple-system, sans-serif;
+    background-image: linear-gradient(
+        -30deg,
+        var(--bg-blue-50),
+        var(--bg-pink-50),
+        var(--bg-purple-100)
+    );
+    background-attachment: fixed;
+}
+
+#app {
+    min-height: 100dvh;
+    width: 100%;
 }

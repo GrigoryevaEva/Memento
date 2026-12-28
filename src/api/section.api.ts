@@ -1,25 +1,26 @@
-import { ICreateSectionPayload, ISection, IUpdateSectionPayload } from '@/stores/sections';
+import type { Card, CreateSectionPayload, Section, UpdateSectionPayload } from '@/domain';
 
-import { apiClient, useNormalizeData } from './base';
-import type { INormalizedData, ISectionFromAPI } from './base';
+import { apiClient } from './client';
+import { mapSectionFromDTO, mapSectionsWithCardsFromDTO } from './mappers';
+import type { SectionDTO } from './types';
 
 export const SectionApi = {
-    async getSections(): Promise<INormalizedData> {
-        const response = await apiClient.get<ISectionFromAPI[]>('/api/section');
-        return useNormalizeData().normalizeSectionsData(response);
+    async getSections(): Promise<{ sections: Section[]; cards: Card[] }> {
+        const dtos = await apiClient.get<SectionDTO[]>('/api/section');
+        return mapSectionsWithCardsFromDTO(dtos);
     },
 
-    async createSection(payload: ICreateSectionPayload): Promise<ISection> {
-        const response = await apiClient.post<ISection>('/api/section', payload);
-        return response;
+    async createSection(payload: CreateSectionPayload): Promise<Section> {
+        const dto = await apiClient.post<SectionDTO>('/api/section', payload);
+        return mapSectionFromDTO(dto);
     },
 
-    async updateSection(sectionId: string, payload: IUpdateSectionPayload): Promise<ISection> {
-        const response = await apiClient.patch<ISection>(`/api/section/${sectionId}`, payload);
-        return response;
+    async updateSection(sectionId: string, payload: UpdateSectionPayload): Promise<Section> {
+        const dto = await apiClient.patch<SectionDTO>(`/api/section/${sectionId}`, payload);
+        return mapSectionFromDTO(dto);
     },
 
-    async deleteSection(sectionId: string) {
+    async deleteSection(sectionId: string): Promise<void> {
         await apiClient.delete(`/api/section/${sectionId}`);
     },
 };

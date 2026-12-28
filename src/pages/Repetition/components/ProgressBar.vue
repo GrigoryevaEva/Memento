@@ -1,47 +1,37 @@
 <script setup lang="ts">
-    import { computed, onMounted, ref, watch } from 'vue';
+    import { computed } from 'vue';
 
     import CustomText from '@/shared/ui/components/CustomText.vue';
 
     interface Props {
-        countCards: number;
+        completed: number;
+        total: number;
     }
-    const props = withDefaults(defineProps<Props>(), {});
 
-    const allCount = ref(0);
-    const currentProgress = ref(0);
-
-    onMounted(() => {
-        allCount.value = props.countCards;
-        currentProgress.value = 0;
-    });
-
-    watch(
-        () => props.countCards,
-        (newValue, oldValue) => {
-            if (newValue < oldValue) {
-                currentProgress.value = allCount.value - newValue;
-            } else if (newValue > oldValue) {
-                currentProgress.value = allCount.value - newValue;
-            }
-        }
-    );
+    const props = defineProps<Props>();
 
     const progressPercentage = computed(() => {
-        if (allCount.value === 0) return 0;
-        return (currentProgress.value / allCount.value) * 100;
+        if (props.total <= 0) return 0;
+        const clamped = Math.min(Math.max(props.completed, 0), props.total);
+        return Math.round((clamped / props.total) * 100);
     });
 </script>
 
 <template>
-    <div class="progressBar">
+    <div
+        class="progressBar"
+        role="progressbar"
+        :aria-valuenow="completed"
+        :aria-valuemin="0"
+        :aria-valuemax="total"
+    >
         <div class="numbers">
-            <CustomText :text="`${currentProgress}`" />
+            <CustomText :text="`${completed}`" />
             <CustomText
                 class="slash"
                 text="/"
             />
-            <CustomText :text="`${allCount}`" />
+            <CustomText :text="`${total}`" />
         </div>
         <div class="progressContainer">
             <div
@@ -57,13 +47,11 @@
         display: flex;
         align-items: center;
         gap: var(--gap-2);
+        flex-shrink: 0;
 
         background-color: var(--bg-white);
-
         border-radius: var(--radius-2xl);
-
-        padding: var(--padding-3);
-
+        padding: var(--padding-2) var(--padding-3);
         box-shadow: var(--shadow-md);
 
         .numbers {

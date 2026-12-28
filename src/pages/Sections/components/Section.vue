@@ -1,41 +1,40 @@
 <script setup lang="ts">
+    import { computed } from 'vue';
     import { useRouter } from 'vue-router';
 
     import { CARDS_PATH } from '@/app/routing/constants';
-
-    import { useCardStore } from '@/stores/cards';
-    import { ISection, useSectionStore } from '@/stores/sections';
 
     import IconSprite from '@/shared/ui/assets/icons/IconSprite.vue';
     import CardContainer from '@/shared/ui/components/CardContainer.vue';
     import CustomText from '@/shared/ui/components/CustomText.vue';
 
+    import type { Section } from '@/domain';
+    import { useCardStore, useSectionStore } from '@/stores';
+
     interface Props {
-        section: ISection;
-        whenGetUpdateSection: (section: ISection) => void;
+        section: Section;
+        whenGetUpdateSection: (section: Section) => void;
     }
-    const props = withDefaults(defineProps<Props>(), {});
+
+    const props = defineProps<Props>();
 
     const sectionStore = useSectionStore();
     const cardStore = useCardStore();
-
     const router = useRouter();
 
-    const countNewCards = cardStore.getCountNewSectionCards(props.section.id);
-    const countOverdueCards = cardStore.getCountOverdueSectionCards(props.section.id);
+    const stats = computed(() => cardStore.getSectionStats(props.section.id));
 
-    const handleTransferToCards = (sectionId: string) => router.push(CARDS_PATH(sectionId));
-
+    const handleTransferToCards = () => router.push(CARDS_PATH(props.section.id));
     const handleUpdate = () => props.whenGetUpdateSection(props.section);
-
     const handleDelete = () => sectionStore.deleteSection(props.section.id);
 </script>
 
 <template>
     <CardContainer
+        :clickable="true"
         :when-edit="handleUpdate"
         :when-delete="handleDelete"
-        @click="handleTransferToCards(section.id)"
+        @click="handleTransferToCards"
     >
         <div class="section">
             <div>
@@ -57,17 +56,20 @@
                 />
                 <CustomText
                     class="count"
-                    :text="`Карточек: ${cardStore.getCountSectionCards(section.id)}`"
+                    :text="`Карточек: ${stats.total}`"
+                    size="sm"
                 />
                 <CustomText
-                    v-if="countNewCards"
+                    v-if="stats.newCount"
                     class="new"
-                    :text="`Новые: ${countNewCards}`"
+                    :text="`Новые: ${stats.newCount}`"
+                    size="sm"
                 />
                 <CustomText
-                    v-if="countOverdueCards"
+                    v-if="stats.overdueCount"
                     class="overdue"
-                    :text="`Просрочено: ${countOverdueCards}`"
+                    :text="`Просрочено: ${stats.overdueCount}`"
+                    size="sm"
                 />
             </div>
         </div>
@@ -77,14 +79,16 @@
 <style scoped lang="scss">
     .section {
         display: flex;
+        align-items: center;
         gap: var(--gap-4);
 
         min-width: 0;
+        width: 100%;
 
         &Info {
             display: flex;
             flex-direction: column;
-            gap: var(--gap-2);
+            gap: var(--gap-1);
 
             flex: 1;
             min-width: 0;
@@ -106,20 +110,12 @@
             .overdue {
                 color: var(--text-red-600);
             }
-
-            p {
-                font-size: var(--text-sm);
-            }
-
-            h3 {
-                font-size: var(--text-lg);
-            }
         }
     }
+
     .icon {
         width: 1.75rem;
         height: 1.75rem;
-
         color: var(--text-purple-700);
     }
 
@@ -129,7 +125,7 @@
         border-radius: var(--radius-2xl);
     }
 
-    $colors: purple, pink, blue, green, yellow, orange;
+    $colors: 'purple', 'pink', 'blue', 'green', 'yellow', 'orange';
     @each $color in $colors {
         .#{$color}BcgColor {
             background-color: var(--bg-#{$color}-200);

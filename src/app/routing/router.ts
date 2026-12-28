@@ -4,99 +4,90 @@ import Plan from '@pages/Plan/Plan.vue';
 import Repetition from '@pages/Repetition/Repetition.vue';
 import Sections from '@pages/Sections/Sections.vue';
 
-import {
-    createRouter,
-    createWebHistory,
-    type NavigationGuardNext,
-    type RouteLocationNormalized,
-} from 'vue-router';
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 
-import { useAuthStore } from '@/stores/auth';
-import { useSectionStore } from '@/stores/sections';
+import { useAuthStore, useSectionStore } from '@/stores';
 
-const routes = [
+import { AUTH_PATH, HOME_PATH, PLAN_PATH, REPETITION_PATH } from './constants';
+
+export const routes: RouteRecordRaw[] = [
     {
-        path: '/',
+        path: HOME_PATH,
+        name: 'sections',
         component: Sections,
         meta: { requiresAuth: true },
     },
     {
-        path: '/login',
+        path: AUTH_PATH,
+        name: 'login',
         component: Auth,
-        meta: { requiresAuth: false, isPublic: true },
-        beforeEnter: async (
-            _to: RouteLocationNormalized,
-            _from: RouteLocationNormalized,
-            next: NavigationGuardNext
-        ) => {
-            const authStore = useAuthStore();
-
-            if (authStore.isAuth) {
-                next({
-                    path: '/',
-                });
-            } else {
-                next();
-            }
-        },
+        meta: { requiresAuth: false, guestOnly: true },
     },
     {
         path: '/sections/:id/cards',
+        name: 'cards',
         component: Cards,
-        meta: { requiresAuth: true },
-        beforeEnter: async (
-            to: RouteLocationNormalized,
-            _from: RouteLocationNormalized,
-            next: NavigationGuardNext
-        ) => {
-            const sectionId = to.params.id;
-            const store = useSectionStore();
-
-            if (typeof sectionId !== 'string' || !store.hasSection(sectionId)) {
-                next({
-                    path: '/',
-                    query: { error: 'section_not_found' },
-                });
-                return;
-            }
-            next();
-        },
+        meta: { requiresAuth: true, requiresSection: true },
     },
     {
-        path: '/repetition',
+        path: REPETITION_PATH,
+        name: 'repetition',
         component: Repetition,
         meta: { requiresAuth: true },
     },
     {
-        path: '/plan',
+        path: PLAN_PATH,
+        name: 'plan',
         component: Plan,
         meta: { requiresAuth: true },
     },
+    {
+        path: '/:pathMatch(.*)*',
+        redirect: HOME_PATH,
+    },
 ];
 
-const router = createRouter({
-    history: createWebHistory(),
-    routes,
-});
+export function createAppRouter(history = createWebHistory()) {
+    const router = createRouter({
+        history,
+        routes,
+        scrollBehavior() {
+            return { top: 0 };
+        },
+    });
 
-router.beforeEach(
-    async (
-        to: RouteLocationNormalized,
-        _from: RouteLocationNormalized,
-        next: NavigationGuardNext
-    ) => {
-        if (!to.meta.requiresAuth) {
-            return next();
-        }
-
+    router.beforeEach(async (to) => {
         const authStore = useAuthStore();
 
-        if (authStore.isAuth) {
-            next();
-        } else {
-            next('/login');
+        if (!authStore.isInitialized) {
+            await authStore.bootstrap();
         }
-    }
-);
+
+        if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+            return {
+                path: AUTH_PATH,
+                query: to.fullPath !== HOME_PATH ? { redirect: to.fullPath } : undefined,
+            };
+        }
+
+        if (to.meta.guestOnly && authStore.isAuthenticated) {
+            return { path: HOME_PATH };
+        }
+
+        if (to.meta.requiresSection) {
+            const sectionId = to.params.id;
+            const sectionStore = useSectionStore();
+            if (typeof sectionId !== 'string' || !sectionStore.hasSection(sectionId)) {
+                return { path: HOME_PATH };
+            }
+        }
+
+        return true;
+    });
+
+    return router;
+}
+
+const router = createAppRouter();
 
 export default router;

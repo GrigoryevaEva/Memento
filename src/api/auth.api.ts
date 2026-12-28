@@ -1,30 +1,40 @@
-import { IAuthPayload } from '@/stores/auth';
+import type { AuthCredentials, User } from '@/domain';
 
-import { apiClient } from './base/fetch';
-import { IDemoUserFromAPI, IUserFromAPI } from './base/types';
+import { apiClient } from './client';
+import { mapUserFromDTO } from './mappers';
+import type { DemoUserDTO, UserDTO } from './types';
 
 export const AuthApi = {
-    async login(payload: IAuthPayload): Promise<IUserFromAPI> {
-        const response = await apiClient.post<IUserFromAPI>('/api/auth/login', payload);
-        return response;
+    async login(payload: AuthCredentials): Promise<User> {
+        const dto = await apiClient.post<UserDTO>('/api/auth/login', payload, {
+            skipUnauthorizedHandler: true,
+        });
+        return mapUserFromDTO(dto);
     },
 
-    async logout() {
-        await apiClient.post('/api/auth/logout');
+    async register(payload: AuthCredentials): Promise<User> {
+        const dto = await apiClient.post<UserDTO>('/api/auth/register', payload, {
+            skipUnauthorizedHandler: true,
+        });
+        return mapUserFromDTO(dto);
     },
 
-    async register(payload: IAuthPayload): Promise<IUserFromAPI> {
-        const response = await apiClient.post<IUserFromAPI>('/api/auth/register', payload);
-        return response;
+    async logout(): Promise<void> {
+        await apiClient.post('/api/auth/logout', undefined, {
+            skipUnauthorizedHandler: true,
+        });
     },
 
-    async check(): Promise<IUserFromAPI> {
-        const response = await apiClient.get<IUserFromAPI>('/api/auth/me');
-        return response;
+    async me(): Promise<User> {
+        const dto = await apiClient.get<UserDTO>('/api/auth/me', {
+            skipUnauthorizedHandler: true,
+        });
+        return mapUserFromDTO(dto);
     },
 
-    async testLogin(): Promise<IDemoUserFromAPI> {
-        const response = await apiClient.post<IDemoUserFromAPI>('/api/auth/demo');
-        return response;
+    async createDemoAccount(): Promise<DemoUserDTO> {
+        return apiClient.post<DemoUserDTO>('/api/auth/demo', undefined, {
+            skipUnauthorizedHandler: true,
+        });
     },
 };

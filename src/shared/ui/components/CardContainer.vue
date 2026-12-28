@@ -4,8 +4,10 @@
     import CustomButton from './CustomButton.vue';
 
     type Theme = 'main' | 'ready' | 'overdue';
+
     interface Props {
         hover?: boolean;
+        clickable?: boolean;
         theme?: Theme;
         whenEdit?: () => void;
         whenDelete?: () => void;
@@ -13,6 +15,7 @@
 
     const props = withDefaults(defineProps<Props>(), {
         hover: true,
+        clickable: false,
         theme: 'main',
         whenEdit: undefined,
         whenDelete: undefined,
@@ -23,9 +26,10 @@
 
 <template>
     <div
-        class="customButton"
+        class="cardContainer"
         :class="{
-            ['rootHover']: hover,
+            rootHover: hover,
+            clickable: clickable,
             [theme]: theme !== 'main',
         }"
     >
@@ -33,21 +37,25 @@
             <slot></slot>
         </div>
         <div
-            v-if="hover"
+            v-if="hover && (whenEdit || whenDelete)"
             class="buttonsContainer"
             :class="{
-                ['buttonsContainerMobile']: isMobileAndTablet,
+                buttonsContainerMobile: isMobileAndTablet,
             }"
         >
             <CustomButton
+                v-if="whenEdit"
                 theme="blue"
                 icon="edit"
+                aria-label="Редактировать"
                 :shadow="false"
                 :when-click="whenEdit"
             />
             <CustomButton
+                v-if="whenDelete"
                 theme="red"
                 icon="trash"
+                aria-label="Удалить"
                 :shadow="false"
                 :when-click="whenDelete"
             />
@@ -56,21 +64,24 @@
 </template>
 
 <style scoped lang="scss">
-    .customButton {
-        // width: fit-content;
-        // max-width: 100%;
-        flex: 1;
-        min-width: fit-content;
+    .cardContainer {
+        min-width: 0;
+        width: 100%;
         background-color: var(--bg-white);
         padding: var(--padding-6);
 
+        border: 1px solid transparent;
         border-radius: var(--radius-3xl);
 
         box-shadow: var(--shadow-md);
+        transition:
+            box-shadow 0.2s,
+            transform 0.2s;
 
         .buttonsContainer {
             display: flex;
             gap: var(--gap-2);
+            align-self: flex-start;
 
             width: fit-content;
             height: fit-content;
@@ -84,28 +95,38 @@
             }
         }
     }
+
+    .clickable {
+        cursor: pointer;
+    }
+
     .ready {
-        border: 1px var(--bg-yellow-300) solid;
+        border-color: var(--bg-yellow-300);
     }
 
     .overdue {
-        border: 1px var(--bg-pink-300) solid;
+        border-color: var(--bg-pink-300);
     }
+
     .rootHover {
         display: flex;
-        gap: var(--gap-2);
+        gap: var(--gap-3);
+        align-items: stretch;
+
         .content {
             flex: 1;
             min-width: 0;
             display: flex;
             align-items: center;
         }
+
         &:hover {
             box-shadow: var(--shadow-lg);
         }
-        &:hover .buttonsContainer {
+
+        &:hover .buttonsContainer,
+        &:focus-within .buttonsContainer {
             opacity: 1;
         }
-        transition: all 0.2s;
     }
 </style>

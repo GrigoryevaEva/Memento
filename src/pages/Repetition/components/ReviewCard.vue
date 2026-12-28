@@ -1,36 +1,44 @@
 <script setup lang="ts">
-    import { ICard, useCardStore } from '@stores/cards';
-
-    import { ref } from 'vue';
+    import { ref, watch } from 'vue';
 
     import IconSprite from '@/shared/ui/assets/icons/IconSprite.vue';
     import CustomButton from '@/shared/ui/components/CustomButton.vue';
     import CustomText from '@/shared/ui/components/CustomText.vue';
 
     import { useBreakpoints } from '@/composables';
+    import type { Card } from '@/domain';
 
     interface Props {
-        card: ICard;
-        whenNextCard: () => void;
+        card: Card;
+        disabled?: boolean;
+        whenRemember: (card: Card) => void;
+        whenForget: (card: Card) => void;
     }
-    const props = withDefaults(defineProps<Props>(), {});
 
-    const cardStore = useCardStore();
+    const props = withDefaults(defineProps<Props>(), {
+        disabled: false,
+    });
 
     const { isMobileAndTablet } = useBreakpoints();
-
     const isTextVisible = ref(false);
-    const handleCheckText = () => (isTextVisible.value = true);
-    const handleHideText = () => (isTextVisible.value = false);
 
-    const handleCompete = () => {
-        cardStore.rememberCard(props.card);
-        handleHideText();
+    watch(
+        () => props.card.id,
+        () => {
+            isTextVisible.value = false;
+        }
+    );
+
+    const handleCheckText = () => {
+        isTextVisible.value = true;
     };
-    const handleReturnCard = () => {
-        cardStore.forgetCard(props.card);
-        handleHideText();
-        props.whenNextCard();
+
+    const handleRemember = () => {
+        props.whenRemember(props.card);
+    };
+
+    const handleForget = () => {
+        props.whenForget(props.card);
     };
 </script>
 
@@ -38,9 +46,7 @@
     <div
         v-if="!isTextVisible"
         class="reviewCard"
-        :class="{
-            ['reviewCardMobile']: isMobileAndTablet,
-        }"
+        :class="{ reviewCardMobile: isMobileAndTablet }"
     >
         <div class="nameContainer">
             <CustomText
@@ -64,7 +70,8 @@
                 icon="checkCircle"
                 text="Я отлично помню текст"
                 size="200"
-                :when-click="handleCompete"
+                :disabled="disabled"
+                :when-click="handleRemember"
             />
             <CustomButton
                 class="button checkTextButton"
@@ -73,16 +80,16 @@
                 icon="eye"
                 text="Проверить себя (показать текст)"
                 size="200"
+                :disabled="disabled"
                 :when-click="handleCheckText"
             />
         </div>
     </div>
+
     <div
         v-else
         class="reviewCardTextVisible"
-        :class="{
-            ['reviewCardTextVisibleMobile']: isMobileAndTablet,
-        }"
+        :class="{ reviewCardTextVisibleMobile: isMobileAndTablet }"
     >
         <div class="nameContainer">
             <CustomText
@@ -110,15 +117,19 @@
                     :shadow="false"
                     icon="xCircle"
                     :text="isMobileAndTablet ? '' : 'Нужно повторить'"
+                    aria-label="Нужно повторить"
                     size="200"
-                    :when-click="handleReturnCard"
+                    :disabled="disabled"
+                    :when-click="handleForget"
                 />
                 <CustomButton
                     class="button completeButton"
                     icon="checkCircle"
                     :text="isMobileAndTablet ? '' : 'Помню отлично'"
+                    aria-label="Помню отлично"
                     size="200"
-                    :when-click="handleCompete"
+                    :disabled="disabled"
+                    :when-click="handleRemember"
                 />
             </div>
         </div>
@@ -132,23 +143,17 @@
         flex-direction: column;
         align-items: center;
 
-        width: 35rem;
-
+        width: 100%;
         background-color: var(--bg-white);
-
         border-radius: var(--radius-3xl);
-        padding: var(--padding-7) var(--padding-4);
-
+        padding: var(--padding-7) var(--padding-5);
         box-shadow: var(--shadow-lg);
 
         .nameContainer {
             max-height: 6rem;
-            overflow: hidden;
             overflow-y: auto;
-
             line-height: var(--line-height-normal);
-
-            width: 75%;
+            width: 100%;
 
             &::-webkit-scrollbar {
                 width: 6px;
@@ -165,8 +170,9 @@
             }
 
             .name {
-                font-size: var(--text-3xl);
+                font-size: var(--text-2xl);
                 text-align: center;
+                overflow-wrap: break-word;
             }
         }
 
@@ -177,13 +183,12 @@
                 var(--bg-lazure-200),
                 var(--bg-lazure-100)
             );
-
             background-size: 200% 100%;
             background-position: 0% 0%;
             transition: transform 0.2s ease;
 
-            &:hover {
-                transform: translateY(-5px);
+            &:hover:not(:disabled) {
+                transform: translateY(-2px);
                 animation: spinGradient 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
             }
         }
@@ -207,20 +212,15 @@
         }
 
         &Mobile {
-            width: 90dvw;
-
             padding: var(--padding-5) var(--padding-4);
-
-            .name {
-                font-size: var(--text-3xl);
-            }
         }
     }
+
     .reviewCard {
-        gap: var(--gap-8);
+        gap: var(--gap-7);
 
         &Mobile {
-            gap: var(--gap-6);
+            gap: var(--gap-5);
         }
 
         .icon {
@@ -233,6 +233,7 @@
             flex-direction: column;
             align-items: center;
             gap: var(--gap-4);
+            width: 100%;
 
             .button {
                 width: 100%;
@@ -246,7 +247,7 @@
     }
 
     .reviewCardTextVisible {
-        gap: var(--gap-7);
+        gap: var(--gap-6);
 
         &Mobile {
             gap: var(--gap-4);
@@ -256,18 +257,17 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: var(--gap-6);
-
+            gap: var(--gap-5);
             width: 100%;
 
             .textContainer {
                 max-height: 17rem;
-                overflow: hidden;
+                width: 100%;
                 overflow-y: auto;
-
                 line-height: var(--line-height-normal);
-
-                padding: var(--padding-2) var(--padding-7);
+                padding: var(--padding-3) var(--padding-4);
+                background-color: var(--bg-purple-50);
+                border-radius: var(--radius-2xl);
 
                 &::-webkit-scrollbar {
                     width: 6px;
@@ -292,7 +292,6 @@
             .buttonContainer {
                 display: flex;
                 gap: var(--gap-4);
-
                 width: 100%;
 
                 .button {
@@ -300,19 +299,13 @@
                     flex-direction: column;
                     border-radius: var(--radius-3xl);
                 }
-
-                .returnCardButton {
-                    .text {
-                        color: var(--text-red-600);
-                    }
-                }
             }
         }
 
         &Mobile {
             .contentContainer {
                 .textContainer {
-                    max-height: 10rem;
+                    max-height: 12rem;
                 }
             }
         }

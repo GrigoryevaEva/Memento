@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vue-tsc -b && vite build",
+    "typecheck": "vue-tsc -b --noEmit",
     "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "prepare": "husky",
     "lint": "eslint . --cache",
     "lint:fix": "eslint . --fix"
@@ -28,10 +31,12 @@
     "@typescript-eslint/parser": "^8.59.1",
     "@vitejs/plugin-vue": "^6.0.2",
     "@vue/eslint-config-prettier": "^9.0.0",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.8.1",
     "eslint": "^8.57.0",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-vue": "^9.28.0",
+    "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "install": "^0.13.0",
     "lint-staged": "^16.4.0",
@@ -42,6 +47,7 @@
     "stylelint-order": "^8.1.1",
     "typescript": "~5.9.3",
     "vite": "^7.3.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.2.7"
   },
   "lint-staged": {

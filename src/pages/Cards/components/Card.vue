@@ -1,40 +1,58 @@
 <script setup lang="ts">
-    import { computed } from 'vue';
-
-    import { ICard, useCardStore } from '@/stores/cards';
+    import { computed, ref } from 'vue';
 
     import Badge from '@/shared/ui/components/Badge.vue';
     import CardContainer from '@/shared/ui/components/CardContainer.vue';
     import CustomButton from '@/shared/ui/components/CustomButton.vue';
     import CustomText from '@/shared/ui/components/CustomText.vue';
 
-    import { useModalController } from '@/composables';
+    import {
+        type Card,
+        formatCardRepeatDate,
+        formatDateOnly,
+        formatRelativeTimeRu,
+        getCardProgressPercent,
+    } from '@/domain';
+    import { useCardStore } from '@/stores';
 
     interface Props {
-        card: ICard;
-        whenGetUpdateCard: (card: ICard) => void;
+        card: Card;
+        whenGetUpdateCard: (card: Card) => void;
     }
-    const props = withDefaults(defineProps<Props>(), {});
+
+    const props = defineProps<Props>();
 
     const cardStore = useCardStore();
+    const isExpandedText = ref(false);
 
-    const { isOpen: isExpandedText, toggle } = useModalController();
+    const status = computed(() => cardStore.getCardStatus(props.card));
 
-    const status = computed(() => cardStore.getStatusCard(props.card));
     const statusText = computed(() => {
         if (status.value === 'ready') return 'Готова к повторению';
         if (status.value === 'overdue') return 'Просрочено';
-        return status.value.value;
+        return formatRelativeTimeRu(props.card.repeatInfo.nextRepeat, cardStore.nowMs);
     });
 
-    const handleEdit = () => props.whenGetUpdateCard(props.card);
+    const containerTheme = computed(() => (status.value === 'scheduled' ? 'main' : status.value));
+    const percentText = computed(() => `${getCardProgressPercent(props.card)}%`);
+    const repeatInfoText = computed(() =>
+        props.card.repeatInfo.level === 0
+            ? 'Новая'
+            : `Этап ${props.card.repeatInfo.level}. Повторение ${formatCardRepeatDate(props.card)}`
+    );
+    const createdText = computed(() => `Создана: ${formatDateOnly(props.card.createdAt)}`);
 
+    const toggleExpand = () => {
+        isExpandedText.value = !isExpandedText.value;
+    };
+
+    const handleEdit = () => props.whenGetUpdateCard(props.card);
     const handleDelete = () => cardStore.deleteCard(props.card.id);
 </script>
 
 <template>
     <CardContainer
-        :theme="typeof status !== 'string' ? 'main' : status"
+        :theme="containerTheme"
         :when-edit="handleEdit"
         :when-delete="handleDelete"
     >
@@ -46,18 +64,21 @@
                     size="sm"
                 />
                 <CustomText
+                    class="cardName"
                     :text="card.name"
                     size="lg"
                 />
             </div>
+
             <div class="textContainer">
-                <div class="iconContianer">
+                <div class="iconContainer">
                     <CustomButton
                         class="icon"
                         theme="transparent"
                         :shadow="false"
                         :icon="isExpandedText ? 'chevronDown' : 'chevronRight'"
-                        :when-click="toggle"
+                        :aria-label="isExpandedText ? 'Свернуть текст' : 'Развернуть текст'"
+                        :when-click="toggleExpand"
                     />
                 </div>
                 <CustomText
@@ -68,25 +89,22 @@
                     light-font
                 />
             </div>
+
             <div class="progressContainer">
                 <Badge
                     class="percentBadge"
-                    :text="cardStore.getLevelPercentCard(card)"
-                    class-text="percentText"
+                    :text="percentText"
                 />
                 <Badge
                     class="repetitionInfo"
-                    :text="
-                        card.repeatInfo.level === 0
-                            ? 'Новая'
-                            : `Этап ${card.repeatInfo.level}. Повторение ${cardStore.getDateRepeatCard(card)}`
-                    "
+                    :text="repeatInfoText"
                 />
             </div>
+
             <div class="infoContainer">
                 <CustomText
                     class="infoText"
-                    :text="`Создана: ${cardStore.getDateCreateCard(card)}`"
+                    :text="createdText"
                     size="xs"
                 />
                 <CustomText
@@ -111,33 +129,48 @@
         gap: var(--gap-4);
 
         flex: 1;
+        min-width: 0;
     }
+
     .cardHeader {
         display: flex;
         align-items: center;
         gap: var(--gap-2);
         flex-wrap: wrap;
 
+        .cardName {
+            overflow-wrap: break-word;
+            min-width: 0;
+        }
+
         .readyBadge {
             background-color: var(--bg-yellow-100);
             color: var(--text-yellow-700);
         }
+
         .overdueBadge {
             background-color: var(--bg-pink-100);
             color: var(--text-pink-700);
         }
+
+        .scheduledBadge {
+            background-color: var(--bg-purple-100);
+            color: var(--text-purple-700);
+        }
     }
+
     .textContainer {
         display: flex;
-        align-items: center;
-        gap: var(--gap-4);
+        align-items: flex-start;
+        gap: var(--gap-2);
+        min-width: 0;
 
-        overflow: hidden;
-
-        .iconContianer {
+        .iconContainer {
             display: flex;
             align-items: center;
+            flex-shrink: 0;
         }
+
         .icon {
             color: var(--text-purple-700);
         }
@@ -146,8 +179,12 @@
             color: var(--text-purple-700);
             white-space: pre-wrap;
             overflow-wrap: break-word;
+            min-width: 0;
+            line-height: var(--line-height-normal);
+            padding-top: 0.35rem;
         }
     }
+
     .progressContainer {
         display: flex;
         gap: var(--gap-2);
@@ -157,11 +194,13 @@
             background-color: var(--bg-blue-50);
             color: var(--text-blue-600);
         }
+
         .repetitionInfo {
             background-color: var(--bg-purple-50);
             color: var(--text-purple-700);
         }
     }
+
     .infoContainer {
         display: flex;
         gap: var(--gap-2);
@@ -171,10 +210,12 @@
             color: var(--text-purple-630);
         }
     }
+
     .collapsed {
         display: -webkit-box;
         -webkit-line-clamp: 3;
+        line-clamp: 3;
         -webkit-box-orient: vertical;
-        line-clamp: 2;
+        overflow: hidden;
     }
 </style>

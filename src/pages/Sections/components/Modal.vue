@@ -1,36 +1,39 @@
 <script setup lang="ts">
     import { computed, ref, useTemplateRef, watch } from 'vue';
 
-    import { ISection, useSectionStore } from '@/stores/sections';
-
-    import { sectionColors } from '@/shared/constants';
     import CustomButton from '@/shared/ui/components/CustomButton.vue';
     import CustomInput from '@/shared/ui/components/CustomInput.vue';
     import CustomText from '@/shared/ui/components/CustomText.vue';
 
+    import { type Section, SECTION_COLORS, type SectionColor } from '@/domain';
+    import { useSectionStore } from '@/stores';
+
     interface Props {
-        section: ISection | null;
+        section: Section | null;
         type: 'create' | 'update';
         whenClose: () => void;
     }
-    const props = withDefaults(defineProps<Props>(), {});
+
+    const props = defineProps<Props>();
 
     const sectionStore = useSectionStore();
-
     const sectionForm = useTemplateRef('sectionForm');
-    const formData = ref({
-        name: props.section?.name || '',
-        color: props.section?.color || sectionColors[0],
+
+    const formData = ref<{ name: string; color: SectionColor }>({
+        name: props.section?.name ?? '',
+        color: props.section?.color ?? SECTION_COLORS[0],
     });
+
     watch(
-        () => props.type,
-        (newValue) => {
-            if (newValue === 'create') {
-                formData.value.name = '';
-                formData.value.color = sectionColors[0];
+        () => [props.type, props.section] as const,
+        ([type, section]) => {
+            if (type === 'create') {
+                formData.value = { name: '', color: SECTION_COLORS[0] };
             } else {
-                formData.value.name = props.section?.name || '';
-                formData.value.color = props.section?.color || sectionColors[0];
+                formData.value = {
+                    name: section?.name ?? '',
+                    color: section?.color ?? SECTION_COLORS[0],
+                };
             }
         }
     );
@@ -38,29 +41,36 @@
     const isTypeUpdate = computed(() => props.type === 'update');
 
     const handleClose = () => {
-        formData.value.name = '';
-        formData.value.color = sectionColors[0];
+        formData.value = { name: '', color: SECTION_COLORS[0] };
         props.whenClose();
     };
 
     const submitForm = () => {
-        if (sectionForm.value) sectionForm.value.requestSubmit();
+        sectionForm.value?.requestSubmit();
     };
 
     const handleSubmit = async () => {
-        const data = {
-            ...formData.value,
+        const name = formData.value.name.trim();
+        if (!name) return;
+
+        const payload = {
+            name,
+            color: formData.value.color,
         };
+
+        let result = null;
         if (props.type === 'create') {
-            await sectionStore.createSection(data);
-        } else {
-            if (!props.section) return;
-            await sectionStore.updateSection(props.section.id, data);
+            result = await sectionStore.createSection(payload);
+        } else if (props.section) {
+            result = await sectionStore.updateSection(props.section.id, payload);
         }
-        if (sectionStore.createState.isSuccess || sectionStore.updateState.isSuccess) handleClose();
+
+        if (result) {
+            handleClose();
+        }
     };
 
-    const handleSelectColor = (color: string) => {
+    const handleSelectColor = (color: SectionColor) => {
         formData.value.color = color;
     };
 </script>
@@ -80,6 +90,7 @@
                 v-model="formData.name"
                 type="text"
                 placeholder="Название раздела"
+                :disabled="sectionStore.isSubmitting"
                 required
             />
         </form>
@@ -90,21 +101,25 @@
                 size="sm"
             />
             <div class="colorTile">
-                <div
-                    v-for="color in sectionColors"
+                <button
+                    v-for="color in SECTION_COLORS"
                     :key="color"
+                    type="button"
                     class="color"
+                    :aria-label="`Цвет ${color}`"
+                    :aria-pressed="color === formData.color"
                     :class="{
                         [color]: true,
-                        ['select']: color === formData.color,
+                        select: color === formData.color,
                     }"
-                    @click="() => handleSelectColor(color)"
-                ></div>
+                    @click="handleSelectColor(color)"
+                ></button>
             </div>
         </div>
         <div class="buttonsContainer">
             <CustomButton
                 class="button"
+                :disabled="sectionStore.isSubmitting"
                 :text="isTypeUpdate ? 'Сохранить' : 'Создать'"
                 :when-click="submitForm"
             />
@@ -113,6 +128,7 @@
                 text="Отмена"
                 theme="transparent"
                 :shadow="false"
+                :disabled="sectionStore.isSubmitting"
                 :when-click="handleClose"
             />
         </div>
@@ -125,12 +141,10 @@
         flex-direction: column;
         gap: var(--gap-5);
 
+        width: 100%;
         background-color: var(--bg-white);
-
         padding: var(--padding-6);
-
         border-radius: var(--radius-3xl);
-
         box-shadow: var(--shadow-lg);
 
         .colorContainer {
@@ -150,11 +164,18 @@
                 .color {
                     width: 3rem;
                     height: 3rem;
-
                     border-radius: var(--radius-full);
+                    border: 4px solid transparent;
+                    transition:
+                        border-color 0.15s,
+                        transform 0.15s;
+
+                    &:hover {
+                        transform: scale(1.06);
+                    }
                 }
 
-                $colors: purple, pink, blue, green, yellow, orange;
+                $colors: 'purple', 'pink', 'blue', 'green', 'yellow', 'orange';
                 @each $color in $colors {
                     .#{$color} {
                         background-color: var(--bg-#{$color}-200);
@@ -162,9 +183,7 @@
                 }
 
                 .select {
-                    border: 4px var(--border-purple-400) solid;
-
-                    transition: all 0.1s;
+                    border-color: var(--border-purple-400);
                 }
             }
         }
@@ -172,10 +191,10 @@
         .buttonsContainer {
             display: flex;
             gap: var(--gap-3);
+            flex-wrap: wrap;
 
             .button {
                 border-radius: var(--radius-3xl);
-
                 padding: var(--padding-3) var(--padding-5);
             }
 

@@ -1,22 +1,24 @@
-import { ICard, ICreateCardPayload, IUpdateCardPayload } from '@/stores/cards';
+import type { Card, CreateCardPayload, UpdateCardPayload } from '@/domain';
 
-import { apiClient, ICardFromAPI } from './base';
-import { useNormalizeData } from './base';
+import { apiClient } from './client';
+import { mapCardFromDTO, mapCreateCardToDTO, mapUpdateCardToDTO } from './mappers';
+import type { CardDTO } from './types';
 
 export const CardApi = {
-    async createCard(rawPayload: ICreateCardPayload): Promise<ICard> {
-        const curPayload = useNormalizeData().denormalizeCard('POST', rawPayload);
-        const response = await apiClient.post<ICardFromAPI>('/api/card', curPayload);
-        return useNormalizeData().normalizeCard(response);
+    async createCard(payload: CreateCardPayload): Promise<Card> {
+        const dto = await apiClient.post<CardDTO>('/api/card', mapCreateCardToDTO(payload));
+        return mapCardFromDTO(dto);
     },
 
-    async updateCard(cardId: string, rawPayload: IUpdateCardPayload): Promise<ICard> {
-        const curPayload = useNormalizeData().denormalizeCard('PATCH', rawPayload);
-        const response = await apiClient.patch<ICardFromAPI>(`/api/card/${cardId}`, curPayload);
-        return useNormalizeData().normalizeCard(response);
+    async updateCard(cardId: string, payload: UpdateCardPayload): Promise<Card> {
+        const dto = await apiClient.patch<CardDTO>(
+            `/api/card/${cardId}`,
+            mapUpdateCardToDTO(payload)
+        );
+        return mapCardFromDTO(dto);
     },
 
-    async deleteCard(cardId: string) {
+    async deleteCard(cardId: string): Promise<void> {
         await apiClient.delete(`/api/card/${cardId}`);
     },
 };
