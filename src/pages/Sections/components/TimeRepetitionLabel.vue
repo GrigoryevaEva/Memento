@@ -139,7 +139,7 @@
                 <text
                     x="98"
                     y="75"
-                    font-family="IBM Plex Mono"
+                    font-family="Oswald"
                     font-size="9"
                     fill="#FF6B5B"
                 >
@@ -148,7 +148,7 @@
                 <text
                     x="208"
                     y="63"
-                    font-family="IBM Plex Mono"
+                    font-family="Oswald"
                     font-size="9"
                     fill="#F2B705"
                 >
@@ -157,7 +157,7 @@
                 <text
                     x="314"
                     y="31"
-                    font-family="IBM Plex Mono"
+                    font-family="Oswald"
                     font-size="9"
                     fill="#C8F526"
                 >
