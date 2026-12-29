@@ -468,10 +468,11 @@
     .rep-meta-bar {
         display: flex;
         flex-shrink: 0;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
+        min-width: 0;
         margin-bottom: 12px;
         font-family: var(--mono);
         font-size: 0.78rem;
@@ -480,18 +481,20 @@
 
     .rep-section-pill {
         display: inline-flex;
+        flex: 0 1 auto;
         align-items: center;
         gap: 8px;
-        max-width: 100%;
+        min-width: 0;
         padding: 5px 13px;
         font-family: var(--ui);
         font-size: 0.78rem;
         font-weight: 700;
+        line-height: 1.3;
         letter-spacing: 0.04em;
         border: 2px solid var(--border);
         border-radius: 8px;
         box-shadow: 3px 3px 0 var(--shadow);
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
     }
 
     .rep-section-dot {
@@ -505,6 +508,7 @@
 
     .rep-step-badge {
         display: inline-flex;
+        flex-shrink: 0;
         align-items: baseline;
         gap: 4px;
         padding: 5px 12px;
@@ -512,6 +516,7 @@
         font-family: var(--display);
         font-size: 0.82rem;
         font-weight: 800;
+        white-space: nowrap;
         background: var(--accent-1);
         border: 2px solid var(--border);
         border-radius: 8px;
