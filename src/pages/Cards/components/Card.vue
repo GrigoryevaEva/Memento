@@ -131,12 +131,18 @@
 
     const displayNum = computed(() => String(props.index + 1).padStart(2, '0'));
     const progressPercent = computed(() => getCardProgressPercent(props.card));
-    const createdDate = computed(() => formatDateOnly(props.card.createdAt));
 
     const progressTone = computed(() => {
         if (progressPercent.value >= 70) return 'high';
         if (progressPercent.value >= 30) return 'mid';
         return 'low';
+    });
+
+    const metaLine = computed(() => {
+        const level = props.card.repeatInfo.level;
+        const percent = progressPercent.value;
+        const created = formatDateOnly(props.card.createdAt);
+        return `ЭТАП ${level}/${LAST_LEVEL} · ${percent}% · СОЗДАНА ${created} · ЗАБЫТА ${props.card.forgetCount}×`;
     });
 
     const toggleExpand = () => {
@@ -281,18 +287,7 @@
                 </div>
 
                 <div class="b-foot-bar">
-                    <div class="b-meta-chips">
-                        <span class="meta-chip stage-chip">
-                            ЭТАП {{ card.repeatInfo.level }}/{{ LAST_LEVEL }}
-                        </span>
-                        <span class="meta-chip">СОЗДАНА {{ createdDate }}</span>
-                        <span
-                            class="meta-chip"
-                            :class="{ 'forget-warn': card.forgetCount > 0 }"
-                        >
-                            ЗАБЫТА {{ card.forgetCount }}×
-                        </span>
-                    </div>
+                    <span class="b-meta">{{ metaLine }}</span>
 
                     <button
                         type="button"
@@ -579,34 +574,11 @@
         gap: 10px;
     }
 
-    .b-meta-chips {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .meta-chip {
-        padding: 3px 8px;
+    .b-meta {
         color: var(--muted);
         font-family: var(--mono);
-        font-size: 0.66rem;
+        font-size: 0.71rem;
         font-weight: 700;
-        background: var(--canvas);
-        border: 1.5px solid rgb(128 128 128 / 30%);
-        border-radius: 6px;
-
-        &.stage-chip {
-            color: var(--sp-blue-ink);
-            background: var(--sp-blue);
-            border-color: var(--border);
-        }
-
-        &.forget-warn {
-            color: var(--on-accent-2);
-            background: var(--accent-2);
-            border-color: var(--border);
-        }
     }
 
     .reveal-toggle-btn {
