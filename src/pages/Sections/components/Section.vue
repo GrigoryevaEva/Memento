@@ -366,7 +366,35 @@
     }
 
     @media (max-width: 768px) {
+        .bau-body {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-rows: auto 1fr;
+            column-gap: 12px;
+            row-gap: 10px;
+            padding: 14px 12px 14px 16px;
+        }
+
+        .bau-top-row {
+            display: contents;
+        }
+
+        .bau-title {
+            grid-column: 1;
+            grid-row: 1;
+        }
+
+        .pill-row {
+            grid-column: 1;
+            grid-row: 2;
+            align-self: end;
+        }
+
         .card-actions {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            flex-direction: column;
+            justify-content: center;
             opacity: 1;
         }
     }
