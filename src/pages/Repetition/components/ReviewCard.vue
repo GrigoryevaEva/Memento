@@ -1,11 +1,13 @@
 <script setup lang="ts">
     import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
-    import type { Card } from '@/domain';
+    import { type Card, LAST_LEVEL, type SectionColor } from '@/domain';
     import { useCardStore } from '@/stores';
 
     interface Props {
         card: Card;
+        sectionColor?: SectionColor;
+        sectionName?: string;
         disabled?: boolean;
         canNavigate?: boolean;
         whenRemember: (card: Card) => void;
@@ -15,6 +17,8 @@
     }
 
     const props = withDefaults(defineProps<Props>(), {
+        sectionColor: 'blue',
+        sectionName: '',
         disabled: false,
         canNavigate: false,
         whenNext: undefined,
@@ -106,10 +110,17 @@
     );
 
     const status = computed(() => cardStore.getCardStatus(props.card));
-    const statusClass = computed(() => (status.value === 'overdue' ? 'overdue' : 'ready'));
+    const statusClass = computed(() => {
+        if (status.value === 'overdue') return 'overdue';
+        return props.card.repeatInfo.level === 0 ? 'ready' : 'warn';
+    });
     const statusLabel = computed(() => {
         if (status.value === 'overdue') return 'Просрочено';
         return props.card.repeatInfo.level === 0 ? 'Новая' : 'К повторению';
+    });
+    const levelTicks = computed(() => {
+        const filled = Math.round((props.card.repeatInfo.level / LAST_LEVEL) * 6);
+        return Array.from({ length: 6 }, (_, i) => i < filled);
     });
 
     const dragStyle = computed(() => {
@@ -238,85 +249,107 @@
         @pointerup="onPointerUp"
         @pointercancel="onPointerUp"
     >
-        <div class="rep-head">
-            <div class="rep-head-row">
+        <div
+            class="rep-color-band"
+            :class="`sp-${sectionColor}`"
+        >
+            <span
+                class="pill stage-pill"
+                :class="statusClass"
+            >
+                {{ statusLabel }}
+            </span>
+
+            <div class="band-level">
+                <span class="band-level-text">ЭТАП {{ card.repeatInfo.level }}/{{ LAST_LEVEL }}</span>
                 <span
-                    class="pill stage-pill"
-                    :class="statusClass"
+                    class="level-ticks"
+                    aria-hidden="true"
                 >
-                    {{ statusLabel }} · ЭТАП {{ card.repeatInfo.level }}
+                    <span
+                        v-for="(filled, i) in levelTicks"
+                        :key="i"
+                        class="level-tick"
+                        :class="{ filled }"
+                    />
                 </span>
             </div>
-            <h2 class="rep-q">{{ card.name }}</h2>
         </div>
 
-        <Transition
-            name="answer-reveal"
-            mode="out-in"
-        >
+        <div class="rep-poster-body">
+            <div class="rep-head">
+                <h2 class="rep-q">{{ card.name }}</h2>
+            </div>
+
+            <Transition
+                name="answer-reveal"
+                mode="out-in"
+            >
+                <div
+                    v-if="isTextVisible"
+                    key="answer"
+                    class="rep-a"
+                >
+                    <span>{{ typedText }}</span>
+                    <span
+                        v-if="isTyping"
+                        class="type-cursor"
+                        aria-hidden="true"
+                    />
+                </div>
+                <div
+                    v-else
+                    key="cue"
+                    class="rep-cue"
+                >
+                    <span class="cue-tag">АКТИВНОЕ ВСПОМИНАНИЕ</span>
+                    <span class="cue-text"> ВСПОМНИТЕ СОДЕРЖИМОЕ КАРТОЧКИ ПЕРЕД ПРОВЕРКОЙ </span>
+                </div>
+            </Transition>
+
             <div
                 v-if="isTextVisible"
-                key="answer"
-                class="rep-a"
+                class="rep-actions"
             >
-                <span>{{ typedText }}</span>
-                <span
-                    v-if="isTyping"
-                    class="type-cursor"
-                    aria-hidden="true"
-                />
+                <button
+                    type="button"
+                    class="btn-outline forget-btn"
+                    :disabled="disabled"
+                    @click="handleForget"
+                >
+                    ✕ Нужно повторить
+                </button>
+                <button
+                    type="button"
+                    class="btn-block completeButton remember-btn"
+                    :disabled="disabled"
+                    @click="handleRemember"
+                >
+                    ✓ Помню отлично
+                </button>
             </div>
+
             <div
                 v-else
-                key="cue"
-                class="rep-cue"
+                class="rep-actions"
             >
-                ВСПОМНИТЕ СОДЕРЖИМОЕ КАРТОЧКИ ПЕРЕД ПРОВЕРКОЙ
+                <button
+                    type="button"
+                    class="btn-outline check-btn"
+                    :disabled="disabled"
+                    @click="handleCheckText"
+                >
+                    Проверить себя
+                </button>
+                <button
+                    type="button"
+                    class="btn-block completeButton"
+                    :disabled="disabled"
+                    @click="handleRemember"
+                >
+                    ✓ Помню отлично
+                </button>
             </div>
-        </Transition>
-
-        <div
-            v-if="isTextVisible"
-            class="rep-actions"
-        >
-            <button
-                type="button"
-                class="btn-outline forget-btn"
-                :disabled="disabled"
-                @click="handleForget"
-            >
-                ✕ Нужно повторить
-            </button>
-            <button
-                type="button"
-                class="btn-block completeButton remember-btn"
-                :disabled="disabled"
-                @click="handleRemember"
-            >
-                ✓ Помню отлично
-            </button>
-        </div>
-
-        <div
-            v-else
-            class="rep-actions"
-        >
-            <button
-                type="button"
-                class="btn-outline"
-                :disabled="disabled"
-                @click="handleCheckText"
-            >
-                Проверить себя
-            </button>
-            <button
-                type="button"
-                class="btn-block completeButton"
-                :disabled="disabled"
-                @click="handleRemember"
-            >
-                ✓ Помню отлично
-            </button>
         </div>
     </div>
 </template>
@@ -327,14 +360,12 @@
         z-index: 3;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        gap: 24px;
-        min-height: 370px;
-        padding: 32px 36px;
+        min-height: 380px;
         background: var(--surface);
         border: 3px solid var(--border);
         border-radius: 18px;
         box-shadow: 10px 10px 0 var(--shadow);
+        overflow: hidden;
         user-select: none;
         touch-action: pan-y;
         will-change: transform;
@@ -344,13 +375,52 @@
         }
     }
 
-    .rep-head-row {
+    .rep-color-band {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        margin-bottom: 14px;
+        padding: 12px 24px;
+        border-bottom: 2.5px solid var(--border);
+    }
+
+    .band-level {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px;
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: rgb(0 0 0 / 16%);
+        border-radius: 8px;
+    }
+
+    .level-ticks {
+        display: inline-flex;
+        gap: 3px;
+    }
+
+    .level-tick {
+        width: 6px;
+        height: 11px;
+        background: currentColor;
+        border-radius: 2px;
+        opacity: 0.25;
+
+        &.filled {
+            opacity: 1;
+        }
+    }
+
+    .rep-poster-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 28px 34px 32px;
     }
 
     .rep-q {
@@ -397,13 +467,36 @@
     }
 
     .rep-cue {
-        padding: 36px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 32px 22px;
         color: var(--muted);
         font-family: var(--mono);
         font-size: 0.82rem;
         text-align: center;
+        background-color: var(--canvas);
+        background-image: radial-gradient(var(--grid-dot) 1.5px, transparent 0);
+        background-size: 16px 16px;
         border: 2px dashed var(--border);
         border-radius: 12px;
+    }
+
+    .cue-tag {
+        padding: 3px 10px;
+        color: var(--sp-blue-ink);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        background: var(--sp-blue);
+        border: 1.5px solid var(--border);
+        border-radius: 6px;
+    }
+
+    .cue-text {
+        font-weight: 700;
     }
 
     .rep-actions {
@@ -412,13 +505,39 @@
         gap: 12px;
     }
 
+    .check-btn {
+        color: var(--sp-yellow-ink);
+        font-weight: 700;
+        background: var(--sp-yellow);
+        box-shadow: 4px 4px 0 var(--btn-shadow);
+
+        &:hover:not(:disabled) {
+            background: var(--sp-yellow);
+            box-shadow: 6px 6px 0 var(--btn-shadow);
+            transform: translate(-2px, -2px);
+        }
+
+        &:active:not(:disabled) {
+            box-shadow: 2px 2px 0 var(--btn-shadow);
+            transform: translate(1px, 1px);
+        }
+    }
+
     .forget-btn {
         color: var(--on-accent-2);
+        font-weight: 700;
         background: var(--accent-2);
+        box-shadow: 4px 4px 0 var(--btn-shadow);
 
         &:hover:not(:disabled) {
             background: var(--accent-2);
-            opacity: 0.92;
+            box-shadow: 6px 6px 0 var(--btn-shadow);
+            transform: translate(-2px, -2px);
+        }
+
+        &:active:not(:disabled) {
+            box-shadow: 2px 2px 0 var(--btn-shadow);
+            transform: translate(1px, 1px);
         }
     }
 
@@ -446,8 +565,16 @@
 
     @media (max-width: 768px) {
         .rep-poster {
-            min-height: 320px;
-            padding: 22px 24px;
+            min-height: 330px;
+        }
+
+        .rep-color-band {
+            padding: 10px 16px;
+        }
+
+        .rep-poster-body {
+            gap: 18px;
+            padding: 20px 20px 22px;
         }
 
         .rep-actions {

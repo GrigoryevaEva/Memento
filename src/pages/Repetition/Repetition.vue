@@ -6,7 +6,7 @@
 
     import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
 
-    import { type Card, FIRST_LEVEL, isCardDueForRepetition } from '@/domain';
+    import { type Card, FIRST_LEVEL, isCardDueForRepetition, type SectionColor } from '@/domain';
     import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
     import ProgressBar from './components/ProgressBar.vue';
@@ -145,16 +145,32 @@
         { immediate: true }
     );
 
-    const curSectionName = computed(() =>
-        currentCard.value
-            ? sectionStore.getSectionById(currentCard.value.sectionId)?.name ?? ''
-            : ''
+    const curSection = computed(() =>
+        currentCard.value ? sectionStore.getSectionById(currentCard.value.sectionId) : undefined
     );
 
-    const queuePositionLabel = computed(() => {
+    const curSectionName = computed(() => curSection.value?.name ?? '');
+    const curSectionColor = computed<SectionColor>(() => curSection.value?.color ?? 'blue');
+
+    const getGhostSectionColor = (offset: number): SectionColor | null => {
+        const list = activeQueueCards.value;
+        if (list.length <= offset) return null;
+        const safeIdx = Math.min(Math.max(0, currentIndex.value), list.length - 1);
+        const nextCard = list[(safeIdx + offset) % list.length];
+        if (!nextCard) return null;
+        return sectionStore.getSectionById(nextCard.sectionId)?.color ?? 'blue';
+    };
+
+    const ghost1Color = computed(() => getGhostSectionColor(1));
+    const ghost2Color = computed(() => getGhostSectionColor(2));
+
+    const queuePositionParts = computed(() => {
         const total = effectiveTotal.value;
         const step = Math.min(completedCount.value + 1, Math.max(1, total));
-        return `${step} / ${total}`;
+        return {
+            step: String(step).padStart(2, '0'),
+            total: String(total).padStart(2, '0'),
+        };
     });
 
     const handleGoHome = () => router.push(HOME_PATH);
@@ -265,8 +281,21 @@
             class="rep-center-bundle"
         >
             <div class="rep-meta-bar">
-                <span class="rep-section-label"> РАЗДЕЛ «{{ curSectionName.toUpperCase() }}» </span>
-                <span class="rep-step">{{ queuePositionLabel }}</span>
+                <span
+                    class="rep-section-pill"
+                    :class="`sp-${curSectionColor}`"
+                >
+                    <span
+                        class="rep-section-dot"
+                        aria-hidden="true"
+                    />
+                    <span>{{ curSectionName.toUpperCase() }}</span>
+                </span>
+                <span class="rep-step-badge">
+                    <span class="rep-step-cur">{{ queuePositionParts.step }}</span>
+                    <span class="rep-step-sep">/</span>
+                    <span>{{ queuePositionParts.total }}</span>
+                </span>
             </div>
 
             <ProgressBar
@@ -326,11 +355,13 @@
                 <div
                     v-if="deckBackCount >= 2"
                     class="deck-ghost deck-ghost-2"
+                    :class="ghost2Color ? `sp-${ghost2Color}` : ''"
                     aria-hidden="true"
                 />
                 <div
                     v-if="deckBackCount >= 1"
                     class="deck-ghost deck-ghost-1"
+                    :class="ghost1Color ? `sp-${ghost1Color}` : ''"
                     aria-hidden="true"
                 />
 
@@ -341,6 +372,8 @@
                     <ReviewCard
                         :key="`${currentCard.id}-${reviewStepKey}`"
                         :card="currentCard"
+                        :section-color="curSectionColor"
+                        :section-name="curSectionName"
                         :disabled="cardStore.isSubmitting || isAdvancing"
                         :can-navigate="canNavigate"
                         :when-remember="handleRemember"
@@ -431,18 +464,58 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        margin-bottom: 10px;
+        margin-bottom: 12px;
         font-family: var(--mono);
         font-size: 0.78rem;
         font-weight: 700;
     }
 
-    .rep-section-label {
-        overflow-wrap: break-word;
+    .rep-section-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        padding: 5px 13px;
+        font-family: var(--ui);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        border: 2px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        overflow-wrap: anywhere;
     }
 
-    .rep-step {
-        color: var(--muted);
+    .rep-section-dot {
+        flex-shrink: 0;
+        width: 8px;
+        height: 8px;
+        background: currentColor;
+        border-radius: 50%;
+        opacity: 0.85;
+    }
+
+    .rep-step-badge {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 4px;
+        padding: 5px 12px;
+        color: var(--on-accent-1);
+        font-family: var(--display);
+        font-size: 0.82rem;
+        font-weight: 800;
+        background: var(--accent-1);
+        border: 2px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 3px 3px 0 var(--shadow);
+    }
+
+    .rep-step-cur {
+        color: var(--accent-3);
+    }
+
+    .rep-step-sep {
+        opacity: 0.5;
     }
 
     .swipe-deck-wrap {
@@ -511,17 +584,15 @@
 
     .deck-ghost-1 {
         z-index: 2;
-        background: var(--surface-soft);
         box-shadow: 6px 6px 0 var(--shadow);
-        transform: translateY(10px) scale(0.968);
-        opacity: 0.92;
+        transform: translateY(11px) scale(0.968);
+        opacity: 0.94;
     }
 
     .deck-ghost-2 {
         z-index: 1;
-        background: var(--canvas);
-        transform: translateY(20px) scale(0.935);
-        opacity: 0.65;
+        transform: translateY(22px) scale(0.935);
+        opacity: 0.72;
     }
 
     .rep-footer-controls {
@@ -613,6 +684,7 @@
     }
 
     .empty-poster {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -620,12 +692,28 @@
         gap: 16px;
         width: 100%;
         min-height: 300px;
-        padding: 40px 24px;
+        padding: 44px 28px;
+        color: var(--on-accent-1);
         text-align: center;
-        background: var(--surface);
+        background: var(--accent-1);
         border: 3px solid var(--border);
         border-radius: 18px;
-        box-shadow: 10px 10px 0 var(--shadow);
+        box-shadow: 10px 10px 0 var(--ok);
+        overflow: hidden;
+
+        &::before {
+            position: absolute;
+            top: 0;
+            right: 0;
+            left: 0;
+            height: 6px;
+            content: '';
+            background: repeating-linear-gradient(
+                90deg,
+                var(--ok) 0 18px,
+                var(--accent-3) 18px 36px
+            );
+        }
 
         h2 {
             font-family: var(--display);
@@ -636,7 +724,7 @@
 
         p {
             max-width: 440px;
-            color: var(--muted);
+            color: rgb(247 244 236 / 75%);
             font-size: 0.96rem;
         }
     }

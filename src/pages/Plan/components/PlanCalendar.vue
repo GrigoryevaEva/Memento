@@ -80,6 +80,7 @@
         let earlierOverdueCount = 0;
         let totalOverdue = 0;
         let totalScheduled = 0;
+        let todayCount = 0;
 
         for (const card of props.cards) {
             const status = cardStore.getCardStatus(card);
@@ -91,6 +92,9 @@
             }
 
             const targetMs = card.repeatInfo.nextRepeat;
+            if (toDateKey(targetMs) === todayKey) {
+                todayCount += 1;
+            }
             if (targetMs < startMs) {
                 if (isOverdue) {
                     earlierOverdueCount += 1;
@@ -168,6 +172,7 @@
             earlierOverdueCount,
             totalOverdue,
             totalScheduled,
+            todayCount,
         };
     });
 
@@ -189,16 +194,29 @@
         <div class="cal-head">
             <div class="cal-title-group">
                 <span class="cal-title">КАЛЕНДАРЬ ПОВТОРЕНИЙ</span>
-                <span class="cal-summary">
-                    По плану: {{ calendarData.totalScheduled }} · Просрочено:
-                    {{ calendarData.totalOverdue }}
-                </span>
+                <div class="cal-kpi-row">
+                    <span class="pill ok cal-kpi">
+                        По плану: {{ calendarData.totalScheduled }}
+                    </span>
+                    <span
+                        v-if="calendarData.todayCount > 0"
+                        class="pill warn cal-kpi"
+                    >
+                        Сегодня: {{ calendarData.todayCount }}
+                    </span>
+                    <span
+                        v-if="calendarData.totalOverdue > 0"
+                        class="pill overdue cal-kpi"
+                    >
+                        Просрочено: {{ calendarData.totalOverdue }}
+                    </span>
+                </div>
             </div>
 
             <div class="cal-badges">
                 <span
                     v-if="calendarData.earlierOverdueCount > 0"
-                    class="pill overdue"
+                    class="pill overdue cal-kpi"
                 >
                     Просрочено ранее: {{ calendarData.earlierOverdueCount }}
                 </span>
@@ -213,90 +231,92 @@
             </div>
         </div>
 
-        <div class="cal-scroll">
-            <div class="cal-grid-wrap">
-                <div class="cal-months">
-                    <span class="cal-day-spacer" />
-                    <div class="cal-months-track">
-                        <span
-                            v-for="m in calendarData.monthHeaders"
-                            :key="`${m.label}-${m.colIndex}`"
-                            class="cal-month-label"
-                            :style="{ gridColumnStart: m.colIndex + 1 }"
-                        >
-                            {{ m.label }}
-                        </span>
-                    </div>
-                </div>
-
-                <div class="cal-body">
-                    <div
-                        class="cal-weekdays"
-                        aria-hidden="true"
-                    >
-                        <span>Пн</span>
-                        <span />
-                        <span>Ср</span>
-                        <span />
-                        <span>Пт</span>
-                        <span />
-                        <span>Вс</span>
+        <div class="cal-surface-body">
+            <div class="cal-scroll">
+                <div class="cal-grid-wrap">
+                    <div class="cal-months">
+                        <span class="cal-day-spacer" />
+                        <div class="cal-months-track">
+                            <span
+                                v-for="m in calendarData.monthHeaders"
+                                :key="`${m.label}-${m.colIndex}`"
+                                class="cal-month-label"
+                                :style="{ gridColumnStart: m.colIndex + 1 }"
+                            >
+                                {{ m.label }}
+                            </span>
+                        </div>
                     </div>
 
-                    <div class="cal-weeks">
+                    <div class="cal-body">
                         <div
-                            v-for="(week, wIdx) in calendarData.weeks"
-                            :key="wIdx"
-                            class="cal-week-col"
+                            class="cal-weekdays"
+                            aria-hidden="true"
                         >
-                            <button
-                                v-for="cell in week"
-                                :key="cell.key"
-                                type="button"
-                                class="cal-cell"
-                                :class="[
-                                    cell.levelClass,
-                                    {
-                                        today: cell.isToday,
-                                        selected: selectedDateKey === cell.key,
-                                        interactive: cell.totalCount > 0,
-                                    },
-                                ]"
-                                :title="cell.label"
-                                :aria-label="cell.label"
-                                @click="handleCellClick(cell)"
-                            />
+                            <span>Пн</span>
+                            <span />
+                            <span>Ср</span>
+                            <span />
+                            <span>Пт</span>
+                            <span />
+                            <span>Вс</span>
+                        </div>
+
+                        <div class="cal-weeks">
+                            <div
+                                v-for="(week, wIdx) in calendarData.weeks"
+                                :key="wIdx"
+                                class="cal-week-col"
+                            >
+                                <button
+                                    v-for="cell in week"
+                                    :key="cell.key"
+                                    type="button"
+                                    class="cal-cell"
+                                    :class="[
+                                        cell.levelClass,
+                                        {
+                                            today: cell.isToday,
+                                            selected: selectedDateKey === cell.key,
+                                            interactive: cell.totalCount > 0,
+                                        },
+                                    ]"
+                                    :title="cell.label"
+                                    :aria-label="cell.label"
+                                    @click="handleCellClick(cell)"
+                                />
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div class="cal-legend">
-            <span class="legend-label">Меньше</span>
-            <span
-                class="cal-cell lvl-0"
-                aria-hidden="true"
-            />
-            <span
-                class="cal-cell lvl-1"
-                aria-hidden="true"
-            />
-            <span
-                class="cal-cell lvl-2"
-                aria-hidden="true"
-            />
-            <span
-                class="cal-cell lvl-3"
-                aria-hidden="true"
-            />
-            <span class="legend-label">Больше</span>
-            <span class="legend-sep">·</span>
-            <span
-                class="cal-cell lvl-overdue"
-                aria-hidden="true"
-            />
-            <span class="legend-label">Просрочено</span>
+            <div class="cal-legend">
+                <span class="legend-label">Меньше</span>
+                <span
+                    class="cal-cell lvl-0"
+                    aria-hidden="true"
+                />
+                <span
+                    class="cal-cell lvl-1"
+                    aria-hidden="true"
+                />
+                <span
+                    class="cal-cell lvl-2"
+                    aria-hidden="true"
+                />
+                <span
+                    class="cal-cell lvl-3"
+                    aria-hidden="true"
+                />
+                <span class="legend-label">Больше</span>
+                <span class="legend-sep">·</span>
+                <span
+                    class="cal-cell lvl-overdue"
+                    aria-hidden="true"
+                />
+                <span class="legend-label">Просрочено</span>
+            </div>
         </div>
     </section>
 </template>
@@ -307,41 +327,70 @@
         --cell-gap: 4px;
 
         margin-bottom: 20px;
-        padding: 14px 16px;
         background: var(--surface);
         border: 2.5px solid var(--border);
-        border-radius: var(--radius);
-        box-shadow: 5px 5px 0 var(--shadow);
+        border-radius: 16px;
+        box-shadow: 6px 6px 0 var(--shadow);
+        overflow: hidden;
     }
 
     .cal-head {
+        position: relative;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 10px;
+        gap: 10px;
+        padding: 18px 18px 14px;
+        color: var(--on-accent-1);
+        background: var(--accent-1);
+        border-bottom: 2.5px solid var(--border);
+
+        &::before {
+            position: absolute;
+            top: 0;
+            right: 0;
+            left: 0;
+            height: 5px;
+            content: '';
+            background: repeating-linear-gradient(
+                90deg,
+                var(--ok) 0 22px,
+                var(--sp-yellow) 22px 44px,
+                var(--accent-3) 44px 66px,
+                var(--accent-2) 66px 88px
+            );
+        }
     }
 
     .cal-title-group {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
         gap: 10px;
     }
 
     .cal-title {
         font-family: var(--display);
-        font-size: 0.8rem;
-        font-weight: 800;
-        letter-spacing: 0.02em;
+        font-size: 0.86rem;
+        font-weight: 900;
+        letter-spacing: 0.03em;
     }
 
-    .cal-summary {
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 0.7rem;
-        font-weight: 700;
+    .cal-kpi-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .cal-kpi {
+        padding: 4px 10px;
+        font-size: 0.72rem;
+    }
+
+    .cal-surface-body {
+        padding: 14px 16px;
     }
 
     .cal-badges {
@@ -352,8 +401,15 @@
     }
 
     .clear-filter-btn {
-        padding: 3px 9px;
-        font-size: 0.66rem;
+        padding: 4px 10px;
+        color: var(--on-accent-3);
+        font-size: 0.68rem;
+        background: var(--accent-3);
+
+        &:hover:not(:disabled) {
+            background: var(--accent-3);
+            opacity: 0.9;
+        }
     }
 
     .cal-scroll {

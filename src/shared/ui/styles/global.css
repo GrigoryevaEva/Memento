@@ -77,6 +77,20 @@ html[data-theme='dark'] {
     --chart-grid: rgb(243 240 232 / 12%);
     --chart-fade: rgb(243 240 232 / 30%);
     --chart-line: #d4ff38;
+
+    /* Section spine colors tuned for dark surface contrast */
+    --sp-purple: #d4ff38;
+    --sp-purple-ink: #111216;
+    --sp-blue: #3b69b0;
+    --sp-blue-ink: #ffffff;
+    --sp-green: #2ee6a6;
+    --sp-green-ink: #111216;
+    --sp-orange: #ff4d3d;
+    --sp-orange-ink: #111216;
+    --sp-pink: #353c50;
+    --sp-pink-ink: #f3f0e8;
+    --sp-yellow: #ffd026;
+    --sp-yellow-ink: #111216;
 }
 
 ::view-transition-old(root),
@@ -268,32 +282,60 @@ body::before {
     background: var(--ok);
 }
 
+.pill.warn {
+    color: var(--sp-yellow-ink);
+    background: var(--sp-yellow);
+}
+
+.pill.info {
+    color: var(--sp-blue-ink);
+    background: var(--sp-blue);
+}
+
 .sp-purple {
+    --sp-bg: var(--sp-purple);
+    --sp-ink: var(--sp-purple-ink);
+
     color: var(--sp-purple-ink);
     background: var(--sp-purple);
 }
 
 .sp-blue {
+    --sp-bg: var(--sp-blue);
+    --sp-ink: var(--sp-blue-ink);
+
     color: var(--sp-blue-ink);
     background: var(--sp-blue);
 }
 
 .sp-green {
+    --sp-bg: var(--sp-green);
+    --sp-ink: var(--sp-green-ink);
+
     color: var(--sp-green-ink);
     background: var(--sp-green);
 }
 
 .sp-orange {
+    --sp-bg: var(--sp-orange);
+    --sp-ink: var(--sp-orange-ink);
+
     color: var(--sp-orange-ink);
     background: var(--sp-orange);
 }
 
 .sp-pink {
+    --sp-bg: var(--sp-pink);
+    --sp-ink: var(--sp-pink-ink);
+
     color: var(--sp-pink-ink);
     background: var(--sp-pink);
 }
 
 .sp-yellow {
+    --sp-bg: var(--sp-yellow);
+    --sp-ink: var(--sp-yellow-ink);
+
     color: var(--sp-yellow-ink);
     background: var(--sp-yellow);
 }

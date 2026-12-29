@@ -24,6 +24,7 @@
     );
 
     const selectedDateKey = ref<string | null>(null);
+    const selectedSectionId = ref<string | null>(null);
 
     const toDateKey = (ms: number): string => {
         const d = new Date(ms);
@@ -35,12 +36,34 @@
 
     const cards = computed(() => cardStore.plannedCards);
 
-    const filteredCards = computed(() => {
-        if (!selectedDateKey.value) return cards.value;
-        return cards.value.filter(
-            (card) => toDateKey(card.repeatInfo.nextRepeat) === selectedDateKey.value
-        );
+    const planSections = computed(() => {
+        const counts = new Map<string, number>();
+        for (const card of cards.value) {
+            counts.set(card.sectionId, (counts.get(card.sectionId) ?? 0) + 1);
+        }
+        return sectionStore.sections
+            .filter((s) => counts.has(s.id))
+            .map((s) => ({ section: s, count: counts.get(s.id) ?? 0 }));
     });
+
+    const filteredCards = computed(() =>
+        cards.value.filter((card) => {
+            if (
+                selectedDateKey.value &&
+                toDateKey(card.repeatInfo.nextRepeat) !== selectedDateKey.value
+            ) {
+                return false;
+            }
+            if (selectedSectionId.value && card.sectionId !== selectedSectionId.value) {
+                return false;
+            }
+            return true;
+        })
+    );
+
+    const handleToggleSectionFilter = (sectionId: string) => {
+        selectedSectionId.value = selectedSectionId.value === sectionId ? null : sectionId;
+    };
 
     const handleTransferToHome = () => router.push(HOME_PATH);
     const handleTransferToRepetition = () => router.push(REPETITION_PATH);
@@ -100,6 +123,41 @@
                 @select-date="selectedDateKey = $event"
             />
 
+            <div
+                v-if="planSections.length > 1"
+                class="plan-section-filters"
+                role="group"
+                aria-label="Фильтр по разделам"
+            >
+                <button
+                    type="button"
+                    class="section-filter-chip all-chip"
+                    :class="{ active: selectedSectionId === null }"
+                    @click="selectedSectionId = null"
+                >
+                    <span>Все разделы</span>
+                    <span class="chip-count">{{ cards.length }}</span>
+                </button>
+                <button
+                    v-for="item in planSections"
+                    :key="item.section.id"
+                    type="button"
+                    class="section-filter-chip"
+                    :class="[
+                        `sp-${item.section.color}`,
+                        {
+                            active: selectedSectionId === item.section.id,
+                            dimmed:
+                                selectedSectionId !== null && selectedSectionId !== item.section.id,
+                        },
+                    ]"
+                    @click="handleToggleSectionFilter(item.section.id)"
+                >
+                    <span class="chip-name">{{ item.section.name }}</span>
+                    <span class="chip-count">{{ item.count }}</span>
+                </button>
+            </div>
+
             <div class="plan-list">
                 <PlanCard
                     v-for="card in filteredCards"
@@ -132,6 +190,71 @@
             font-weight: 900;
             text-transform: uppercase;
         }
+    }
+
+    .plan-section-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+
+    .section-filter-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        max-width: 100%;
+        padding: 6px 12px;
+        font-family: var(--ui);
+        font-size: 0.78rem;
+        font-weight: 700;
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        transition:
+            transform 0.14s ease,
+            box-shadow 0.14s ease,
+            opacity 0.16s ease;
+        cursor: pointer;
+
+        &:hover {
+            box-shadow: 4px 4px 0 var(--shadow);
+            transform: translate(-1px, -1px);
+        }
+
+        &.all-chip {
+            color: var(--ink);
+            background: var(--surface);
+
+            &.active {
+                color: var(--on-accent-1);
+                background: var(--accent-1);
+            }
+        }
+
+        &.active {
+            outline: 2.5px solid var(--ink);
+            outline-offset: 2px;
+        }
+
+        &.dimmed {
+            opacity: 0.55;
+        }
+    }
+
+    .chip-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 200px;
+    }
+
+    .chip-count {
+        padding: 1px 6px;
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        background: rgb(0 0 0 / 16%);
+        border-radius: 999px;
     }
 
     .plan-list {
