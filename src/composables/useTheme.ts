@@ -14,9 +14,6 @@ function detectInitialTheme(): ThemeMode {
     } catch {
         // ignore storage errors
     }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-    }
     return 'light';
 }
 
@@ -45,7 +42,13 @@ export function useTheme() {
         applyThemeAttribute(initial);
     };
 
-    const toggleTheme = (ev?: MouseEvent) => {
+    const setTheme = (mode: ThemeMode) => {
+        theme.value = mode;
+        applyThemeAttribute(mode);
+        persistTheme(mode);
+    };
+
+    const toggleTheme = (ev?: MouseEvent, onChanged?: (next: ThemeMode) => void) => {
         const next: ThemeMode = theme.value === 'dark' ? 'light' : 'dark';
         const x = ev ? ev.clientX : window.innerWidth - 44;
         const y = ev ? ev.clientY : 44;
@@ -55,9 +58,8 @@ export function useTheme() {
         );
 
         const apply = () => {
-            theme.value = next;
-            applyThemeAttribute(next);
-            persistTheme(next);
+            setTheme(next);
+            onChanged?.(next);
         };
 
         const prefersReducedMotion =
@@ -110,6 +112,7 @@ export function useTheme() {
         theme,
         isDark,
         initTheme,
+        setTheme,
         toggleTheme,
     };
 }

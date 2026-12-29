@@ -70,6 +70,14 @@
         await router.push(AUTH_PATH);
     };
 
+    const handleToggleTheme = (e: MouseEvent) => {
+        toggleTheme(e, (next) => {
+            if (authStore.isAuthenticated) {
+                void authStore.updateTheme(next);
+            }
+        });
+    };
+
     const handleOpenSearch = (e: MouseEvent) => {
         const trigger = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
         void commandPaletteRef.value?.open(trigger);
@@ -194,7 +202,7 @@
                         class="theme-toggle"
                         title="Переключить светлую / тёмную тему"
                         aria-label="Смена темы"
-                        @click="toggleTheme"
+                        @click="handleToggleTheme"
                     >
                         <span
                             class="theme-thumb"

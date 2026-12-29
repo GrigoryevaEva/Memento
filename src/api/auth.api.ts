@@ -1,4 +1,4 @@
-import type { AuthCredentials, User } from '@/domain';
+import type { AuthCredentials, ThemePreference, User } from '@/domain';
 
 import { apiClient } from './client';
 import { mapUserFromDTO } from './mappers';
@@ -29,6 +29,11 @@ export const AuthApi = {
         const dto = await apiClient.get<UserDTO>('/api/auth/me', {
             skipUnauthorizedHandler: true,
         });
+        return mapUserFromDTO(dto);
+    },
+
+    async updateTheme(theme: ThemePreference): Promise<User> {
+        const dto = await apiClient.patch<UserDTO>('/api/auth/me', { theme });
         return mapUserFromDTO(dto);
     },
 

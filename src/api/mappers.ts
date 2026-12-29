@@ -61,6 +61,7 @@ export function mapUserFromDTO(dto: UserDTO): User {
     return {
         id: dto.id,
         email: dto.email,
+        theme: dto.theme === 'dark' ? 'dark' : 'light',
         createdAt: toMsTimestamp(dto.created_at),
     };
 }

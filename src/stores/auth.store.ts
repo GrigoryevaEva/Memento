@@ -4,7 +4,8 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
 import { ApiError, AuthApi, SectionApi, setUnauthorizedHandler } from '@/api';
-import type { AuthCredentials, User } from '@/domain';
+import { useTheme } from '@/composables';
+import type { AuthCredentials, ThemePreference, User } from '@/domain';
 
 import { useCardStore } from './cards.store';
 import { useNotificationStore } from './notifications.store';
@@ -50,6 +51,12 @@ export const useAuthStore = defineStore('auth', () => {
         }
     };
 
+    const syncUserTheme = (loadedUser: User) => {
+        if (loadedUser.theme === 'dark' || loadedUser.theme === 'light') {
+            useTheme().setTheme(loadedUser.theme);
+        }
+    };
+
     const bootstrap = async (): Promise<void> => {
         if (isInitialized.value) return;
         if (bootstrapPromise) return bootstrapPromise;
@@ -58,6 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
             try {
                 const currentUser = await AuthApi.me();
                 user.value = currentUser;
+                syncUserTheme(currentUser);
                 await loadUserData();
             } catch {
                 clearSessionData();
@@ -80,6 +88,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             const loggedInUser = await AuthApi.login(credentials);
             user.value = loggedInUser;
+            syncUserTheme(loggedInUser);
             isInitialized.value = true;
             await loadUserData();
             return true;
@@ -99,6 +108,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             const registeredUser = await AuthApi.register(credentials);
             user.value = registeredUser;
+            syncUserTheme(registeredUser);
             isInitialized.value = true;
             await loadUserData();
             return true;
@@ -123,6 +133,7 @@ export const useAuthStore = defineStore('auth', () => {
                 password: demo.password,
             });
             user.value = loggedInUser;
+            syncUserTheme(loggedInUser);
             isInitialized.value = true;
             await loadUserData();
             return true;
@@ -134,6 +145,19 @@ export const useAuthStore = defineStore('auth', () => {
             return false;
         } finally {
             isSubmitting.value = false;
+        }
+    };
+
+    const updateTheme = async (theme: ThemePreference): Promise<void> => {
+        if (!user.value) return;
+        user.value = { ...user.value, theme };
+        try {
+            const updated = await AuthApi.updateTheme(theme);
+            if (user.value) {
+                user.value = updated;
+            }
+        } catch (error) {
+            Logger.error('updateTheme failed:', error);
         }
     };
 
@@ -172,6 +196,7 @@ export const useAuthStore = defineStore('auth', () => {
         register,
         demoLogin,
         logout,
+        updateTheme,
         bindUnauthorizedHandler,
     };
 });

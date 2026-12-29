@@ -13,6 +13,7 @@ export class ApiError extends Error {
 export interface UserDTO {
     id: string;
     email: string;
+    theme?: 'light' | 'dark';
     created_at: number;
 }
 
