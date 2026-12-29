@@ -100,6 +100,8 @@
 
         if (result) {
             handleClose();
+        } else {
+            triggerShake();
         }
     };
 

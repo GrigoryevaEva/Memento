@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     buildForgetUpdate,
+    buildInitialRepeatInfo,
     buildRememberUpdate,
     type Card,
     CARD_LEVELS,
@@ -9,6 +10,7 @@ import {
     FIRST_LEVEL,
     formatRelativeTimeRu,
     formatWeekDay,
+    getCardLevelIntervalLabel,
     getCardProgressPercent,
     getCardStatus,
     isCardDueForRepetition,
@@ -141,6 +143,17 @@ describe('spacedRepetition domain', () => {
         expect(getCardProgressPercent(makeCard({ repeatInfo: { level: 12, nextRepeat: 0 } }))).toBe(
             100
         );
+    });
+
+    it('builds initial repeat info for stage 0 and non-zero stages', () => {
+        const now = 1_750_000_000_000;
+        expect(buildInitialRepeatInfo(0, now)).toEqual({ level: 0, nextRepeat: 0 });
+        expect(buildInitialRepeatInfo(5, now)).toEqual({
+            level: 5,
+            nextRepeat: now + CARD_LEVELS[5].intervalMs,
+        });
+        expect(getCardLevelIntervalLabel(0)).toContain('Новая');
+        expect(getCardLevelIntervalLabel(5)).toContain('2 дня');
     });
 });
 

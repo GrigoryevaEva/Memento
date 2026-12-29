@@ -4,13 +4,24 @@
 
     import { HOME_PATH, REPETITION_PATH } from '@/app/routing/constants';
 
-    import { useCardStore } from '@/stores';
+    import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
+
+    import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
     import PlanCard from './components/Card.vue';
     import PlanCalendar from './components/PlanCalendar.vue';
 
+    const authStore = useAuthStore();
+    const sectionStore = useSectionStore();
     const cardStore = useCardStore();
     const router = useRouter();
+
+    const isInitialLoading = computed(
+        () => authStore.isLoadingData && sectionStore.isEmpty && cardStore.isEmpty
+    );
+    const hasInitialError = computed(
+        () => Boolean(authStore.dataError) && sectionStore.isEmpty && cardStore.isEmpty
+    );
 
     const selectedDateKey = ref<string | null>(null);
 
@@ -49,8 +60,24 @@
             </button>
         </div>
 
+        <DataStateCard
+            v-if="isInitialLoading"
+            mode="loading"
+            title="Загружаем план…"
+            description="Собираем расписание ближайших повторений."
+        />
+
+        <DataStateCard
+            v-else-if="hasInitialError"
+            mode="error"
+            title="Не удалось загрузить план"
+            :description="authStore.dataError ?? undefined"
+            :is-busy="authStore.isLoadingData"
+            @retry="authStore.loadUserData()"
+        />
+
         <div
-            v-if="!cards.length"
+            v-else-if="!cards.length"
             class="empty-page-wrap"
         >
             <div class="empty-box">
@@ -141,7 +168,15 @@
 
     @media (max-width: 768px) {
         .plan-page {
+            display: flex;
+            flex: 1 0 auto;
+            flex-direction: column;
+            min-height: 100%;
             padding-top: 14px;
+        }
+
+        .empty-box {
+            padding: 28px 18px;
         }
     }
 </style>

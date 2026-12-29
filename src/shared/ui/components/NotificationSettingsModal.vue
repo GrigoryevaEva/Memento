@@ -33,10 +33,27 @@
         settings.value ? buildGoogleCalendarSubscribeUrl(settings.value.webcal_url) : '#'
     );
 
+    const pushBlockedReason = computed<string | null>(() => {
+        if (!settings.value || settings.value.push_enabled) return null;
+        if (iosNeedsStandalone.value) {
+            return 'На iPhone/iPad: «Поделиться → На экран Домой», затем откройте Memento с домашнего экрана.';
+        }
+        if (!isSupported.value) {
+            return 'Этот браузер не поддерживает push-уведомления.';
+        }
+        if (browserPermission.value === 'denied') {
+            return 'Разрешите уведомления для сайта в настройках браузера.';
+        }
+        if (!settings.value.push_configured) {
+            return 'Push-уведомления пока не подключены на сервере.';
+        }
+        return null;
+    });
+
     const isPushToggleDisabled = computed(() => {
         if (isBusy.value || !settings.value) return true;
         if (settings.value.push_enabled) return false;
-        return !settings.value.push_configured || !isSupported.value || iosNeedsStandalone.value;
+        return Boolean(pushBlockedReason.value);
     });
 
     const handleKeydown = (e: KeyboardEvent) => {
@@ -102,15 +119,12 @@
         >
             <div class="notif-modal">
                 <header class="notif-header">
-                    <div>
-                        <p class="notif-eyebrow">НАПОМИНАНИЯ</p>
-                        <h2
-                            id="notifModalTitle"
-                            class="notif-title"
-                        >
-                            Уведомления о повторениях
-                        </h2>
-                    </div>
+                    <h2
+                        id="notifModalTitle"
+                        class="notif-title"
+                    >
+                        Уведомления
+                    </h2>
                     <button
                         type="button"
                         class="close-btn"
@@ -122,14 +136,38 @@
                 </header>
 
                 <div
-                    v-if="isLoading"
-                    class="notif-loading"
+                    v-if="isLoading && !settings"
+                    class="notif-state"
+                    role="status"
                 >
-                    Загружаем настройки…
+                    <div
+                        class="notif-spinner"
+                        aria-hidden="true"
+                    />
+                    <p class="notif-state-text">Загружаем настройки…</p>
                 </div>
 
                 <div
-                    v-else-if="settings"
+                    v-else-if="!settings"
+                    class="notif-state"
+                    role="alert"
+                >
+                    <p class="notif-state-title">Не удалось загрузить настройки</p>
+                    <p class="notif-state-text">
+                        {{ errorMessage || 'Проверьте интернет-соединение и попробуйте снова.' }}
+                    </p>
+                    <button
+                        type="button"
+                        class="primary-btn"
+                        :disabled="isLoading"
+                        @click="loadSettings"
+                    >
+                        Повторить
+                    </button>
+                </div>
+
+                <div
+                    v-else
                     class="notif-body"
                 >
                     <p
@@ -150,10 +188,9 @@
                     <section class="notif-card">
                         <div class="card-head">
                             <div>
-                                <h3 class="card-title">Push-уведомления (PWA)</h3>
+                                <h3 class="card-title">Push-уведомления</h3>
                                 <p class="card-desc">
-                                    Мгновенные сгруппированные уведомления, когда карточки готовы к
-                                    повторению.
+                                    Напоминания на устройство, когда пора повторить карточки.
                                 </p>
                             </div>
                             <span
@@ -164,38 +201,12 @@
                             </span>
                         </div>
 
-                        <div
-                            v-if="iosNeedsStandalone"
-                            class="ios-hint"
+                        <p
+                            v-if="pushBlockedReason"
+                            class="blocked-hint"
                         >
-                            <strong>Для iPhone / iPad:</strong> нажмите в Safari
-                            <em>«Поделиться → На экран Домой»</em> и откройте Memento с домашнего
-                            экрана, чтобы включить системные Push-уведомления.
-                        </div>
-
-                        <div
-                            v-else-if="!isSupported"
-                            class="ios-hint"
-                        >
-                            Текущий браузер не поддерживает Web Push. Вы можете использовать
-                            подписку на календарь ниже.
-                        </div>
-
-                        <div
-                            v-else-if="browserPermission === 'denied'"
-                            class="ios-hint"
-                        >
-                            Уведомления для этого сайта заблокированы в настройках браузера.
-                        </div>
-
-                        <div
-                            v-if="!settings.push_configured"
-                            class="ios-hint"
-                        >
-                            На сервере ещё не заданы VAPID-ключи (<code>VAPID_PUBLIC_KEY</code> /
-                            <code>VAPID_PRIVATE_KEY</code>). После настройки на HTTPS-сервере
-                            переключатель заработает автоматически.
-                        </div>
+                            {{ pushBlockedReason }}
+                        </p>
 
                         <div class="card-actions">
                             <button
@@ -204,11 +215,7 @@
                                 :disabled="isPushToggleDisabled"
                                 @click="handleTogglePush"
                             >
-                                {{
-                                    settings.push_enabled
-                                        ? 'Отключить на этом устройстве'
-                                        : 'Включить Push-уведомления'
-                                }}
+                                {{ settings.push_enabled ? 'Отключить' : 'Включить уведомления' }}
                             </button>
 
                             <button
@@ -218,50 +225,27 @@
                                 :disabled="isBusy"
                                 @click="sendTestPush"
                             >
-                                Тестовый пуш
+                                Тест
                             </button>
                         </div>
-
-                        <p class="meta-line">
-                            Подключённых устройств:
-                            <strong>{{ settings.subscriptions_count }}</strong>
-                        </p>
                     </section>
 
                     <section class="notif-card">
                         <div class="card-head">
                             <div>
-                                <h3 class="card-title">Календарь (iOS / Apple и Google)</h3>
+                                <h3 class="card-title">Календарь</h3>
                                 <p class="card-desc">
-                                    Приватная <code>.ics</code>-подписка: карточки группируются по
-                                    часовым слотам с напоминанием.
+                                    Добавит расписание повторений с напоминаниями в ваш календарь.
                                 </p>
                             </div>
                         </div>
 
-                        <div class="url-row">
-                            <input
-                                type="text"
-                                class="url-input"
-                                :value="settings.calendar_url"
-                                readonly
-                                aria-label="Ссылка на iCal календарь"
-                            />
-                            <button
-                                type="button"
-                                class="secondary-btn"
-                                @click="handleCopyCalendarUrl"
-                            >
-                                {{ copied ? 'Скопировано' : 'Копировать' }}
-                            </button>
-                        </div>
-
-                        <div class="card-actions">
+                        <div class="calendar-actions-grid">
                             <a
                                 class="primary-btn link-btn"
                                 :href="settings.webcal_url"
                             >
-                                Apple / iOS Календарь
+                                Apple / iOS
                             </a>
                             <a
                                 class="secondary-btn link-btn"
@@ -269,8 +253,15 @@
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
-                                Google Календарь
+                                Google
                             </a>
+                            <button
+                                type="button"
+                                class="secondary-btn"
+                                @click="handleCopyCalendarUrl"
+                            >
+                                {{ copied ? 'Скопировано' : 'Копировать ссылку' }}
+                            </button>
                             <button
                                 type="button"
                                 class="ghost-btn"
@@ -280,11 +271,6 @@
                                 Сбросить ссылку
                             </button>
                         </div>
-
-                        <p class="meta-line">
-                            В Google Календаре также можно добавить вручную:
-                            <em>Другие календари (+) → Добавить по URL</em>.
-                        </p>
                     </section>
                 </div>
             </div>
@@ -295,60 +281,52 @@
 <style scoped lang="scss">
     .notif-backdrop {
         position: fixed;
+        z-index: 600;
         inset: 0;
-        z-index: 300;
         display: grid;
         place-items: center;
-        padding: 16px;
-        background: rgba(14, 15, 18, 0.56);
+        padding: 14px;
+        background: rgb(14 15 18 / 56%);
         backdrop-filter: blur(6px);
     }
 
     .notif-modal {
-        width: min(560px, 100%);
-        max-height: 90dvh;
-        overflow-y: auto;
-        padding: 20px;
+        width: min(480px, 100%);
+        max-height: calc(100dvh - 28px);
+        padding: 16px;
         color: var(--ink);
         background: var(--surface);
         border: 2px solid var(--border);
-        border-radius: 20px;
-        box-shadow: 8px 8px 0 var(--shadow);
+        border-radius: 18px;
+        box-shadow: 6px 6px 0 var(--shadow);
+        overflow-y: auto;
     }
 
     .notif-header {
         display: flex;
-        align-items: flex-start;
         justify-content: space-between;
+        align-items: center;
         gap: 12px;
-        margin-bottom: 16px;
-    }
-
-    .notif-eyebrow {
-        margin: 0 0 4px;
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
+        margin-bottom: 12px;
     }
 
     .notif-title {
         margin: 0;
         font-family: var(--display);
-        font-size: 1.25rem;
+        font-size: 1.1rem;
         font-weight: 900;
         line-height: 1.15;
+        text-transform: uppercase;
     }
 
     .close-btn {
         display: grid;
         place-items: center;
         flex-shrink: 0;
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         color: var(--ink);
-        font-size: 1rem;
+        font-size: 0.95rem;
         font-weight: 700;
         background: var(--canvas);
         border: 2px solid var(--border);
@@ -361,76 +339,107 @@
         }
     }
 
-    .notif-loading {
-        padding: 24px 0;
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 0.82rem;
+    .notif-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 20px 8px 12px;
         text-align: center;
+    }
+
+    .notif-state-title {
+        margin: 0;
+        font-family: var(--display);
+        font-size: 0.94rem;
+        font-weight: 700;
+    }
+
+    .notif-state-text {
+        margin: 0;
+        max-width: 340px;
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.45;
+    }
+
+    .notif-spinner {
+        width: 26px;
+        height: 26px;
+        border: 3px solid var(--surface-soft);
+        border-top-color: var(--accent-2);
+        border-radius: 50%;
+        animation: notif-spin 0.8s linear infinite;
+    }
+
+    @keyframes notif-spin {
+        to {
+            transform: rotate(360deg);
+        }
     }
 
     .notif-body {
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 10px;
     }
 
     .notif-alert {
         margin: 0;
-        padding: 10px 12px;
-        font-size: 0.82rem;
+        padding: 8px 10px;
+        font-size: 0.78rem;
         font-weight: 600;
         border: 2px solid var(--border);
-        border-radius: 12px;
+        border-radius: 10px;
 
         &.is-error {
-            background: #fee2e2;
             color: #7f1d1d;
+            background: #fee2e2;
         }
 
         &.is-success {
-            background: #dcfce7;
             color: #14532d;
+            background: #dcfce7;
         }
     }
 
     .notif-card {
         display: flex;
         flex-direction: column;
-        gap: 12px;
-        padding: 14px;
+        gap: 10px;
+        padding: 12px;
         background: var(--canvas);
         border: 2px solid var(--border);
-        border-radius: 16px;
+        border-radius: 14px;
     }
 
     .card-head {
         display: flex;
-        align-items: flex-start;
         justify-content: space-between;
+        align-items: flex-start;
         gap: 10px;
     }
 
     .card-title {
-        margin: 0 0 4px;
+        margin: 0 0 2px;
         font-family: var(--ui);
-        font-size: 0.96rem;
+        font-size: 0.9rem;
         font-weight: 700;
     }
 
     .card-desc {
         margin: 0;
         color: var(--muted);
-        font-size: 0.82rem;
-        line-height: 1.4;
+        font-size: 0.78rem;
+        line-height: 1.38;
     }
 
     .status-pill {
         flex-shrink: 0;
-        padding: 3px 9px;
+        padding: 2px 8px;
         color: var(--muted);
         font-family: var(--mono);
-        font-size: 0.68rem;
+        font-size: 0.66rem;
         font-weight: 700;
         background: var(--surface);
         border: 1.5px solid var(--border);
@@ -442,30 +451,15 @@
         }
     }
 
-    .ios-hint {
-        padding: 10px 12px;
-        font-size: 0.8rem;
-        line-height: 1.45;
+    .blocked-hint {
+        margin: 0;
+        padding: 7px 10px;
+        color: var(--ink);
+        font-size: 0.76rem;
+        line-height: 1.38;
         background: var(--surface);
         border: 1.5px dashed var(--border);
-        border-radius: 10px;
-    }
-
-    .url-row {
-        display: flex;
-        gap: 8px;
-    }
-
-    .url-input {
-        flex: 1;
-        min-width: 0;
-        padding: 8px 10px;
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.74rem;
-        background: var(--surface);
-        border: 2px solid var(--border);
-        border-radius: 10px;
+        border-radius: 9px;
     }
 
     .card-actions {
@@ -474,16 +468,23 @@
         gap: 8px;
     }
 
+    .calendar-actions-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
     .primary-btn,
     .secondary-btn,
     .ghost-btn {
         display: inline-flex;
-        align-items: center;
         justify-content: center;
-        padding: 8px 14px;
+        align-items: center;
+        padding: 8px 11px;
         font-family: var(--ui);
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 700;
+        text-align: center;
         text-decoration: none;
         border: 2px solid var(--border);
         border-radius: 10px;
@@ -511,18 +512,5 @@
         color: var(--muted);
         background: transparent;
         border-style: dashed;
-    }
-
-    .meta-line {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.75rem;
-        line-height: 1.4;
-    }
-
-    @media (max-width: 520px) {
-        .url-row {
-            flex-direction: column;
-        }
     }
 </style>

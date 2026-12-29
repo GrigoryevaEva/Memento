@@ -36,12 +36,12 @@
     const fieldRef = ref<HTMLInputElement | HTMLTextAreaElement | null>(null);
     const mirrorRef = ref<HTMLElement | null>(null);
     const tokens = ref<CharToken[]>([]);
+    const isAutofilled = ref(false);
     let nextKey = 1;
 
-    const toDisplayChar = (ch: string) => {
-        if (props.type === 'password') return '•';
-        return ch;
-    };
+    const useNativeRendering = computed(() => props.type === 'password' || isAutofilled.value);
+
+    const toDisplayChar = (ch: string) => ch;
 
     const syncTokens = (nextVal: string, animateDiff: boolean) => {
         const prev = tokens.value;
@@ -120,10 +120,23 @@
     const handleInput = (e: Event) => {
         const target = e.target as HTMLInputElement | HTMLTextAreaElement;
         const val = target.value;
-        syncTokens(val, true);
+        if (!val) {
+            isAutofilled.value = false;
+        }
+        if (!useNativeRendering.value) {
+            syncTokens(val, true);
+        }
         emit('update:modelValue', val);
         emit('input', e);
         requestAnimationFrame(syncScroll);
+    };
+
+    const handleAnimationStart = (e: AnimationEvent) => {
+        if (e.animationName === 'springy-autofill-start') {
+            isAutofilled.value = true;
+        } else if (e.animationName === 'springy-autofill-cancel') {
+            isAutofilled.value = false;
+        }
     };
 
     const focus = () => {
@@ -136,9 +149,13 @@
 <template>
     <div
         class="springy-field"
-        :class="[`variant-${variant}`, { 'is-multiline': multiline, 'has-value': hasValue }]"
+        :class="[
+            `variant-${variant}`,
+            { 'is-multiline': multiline, 'has-value': hasValue, 'is-native': useNativeRendering },
+        ]"
     >
         <div
+            v-if="!useNativeRendering"
             ref="mirrorRef"
             class="springy-mirror"
             aria-hidden="true"
@@ -178,6 +195,7 @@
             :disabled="disabled"
             @input="handleInput"
             @scroll="syncScroll"
+            @animationstart="handleAnimationStart"
         />
     </div>
 </template>
@@ -255,6 +273,49 @@
             box-shadow: 3px 3px 0 var(--accent-3);
             outline: none;
         }
+
+        &:-webkit-autofill,
+        &:-webkit-autofill:hover,
+        &:-webkit-autofill:focus,
+        &:-webkit-autofill:active {
+            -webkit-text-fill-color: var(--ink);
+            caret-color: var(--ink);
+            box-shadow: 0 0 0 1000px var(--canvas) inset;
+            animation: springy-autofill-start 0.01s both;
+        }
+
+        &:not(:-webkit-autofill) {
+            animation: springy-autofill-cancel 0.01s both;
+        }
+    }
+
+    .springy-field.is-native .springy-native {
+        color: var(--ink);
+
+        &::selection {
+            color: inherit;
+            background: rgb(200 245 38 / 45%);
+        }
+    }
+
+    @keyframes springy-autofill-start {
+        from {
+            opacity: 0.999;
+        }
+
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes springy-autofill-cancel {
+        from {
+            opacity: 0.999;
+        }
+
+        to {
+            opacity: 1;
+        }
     }
 
     .springy-field.is-multiline .springy-native {
@@ -262,6 +323,12 @@
         resize: vertical;
         white-space: pre-wrap;
         overflow-wrap: break-word;
+    }
+
+    @media (max-width: 768px) {
+        .springy-field.is-multiline .springy-native {
+            min-height: 88px;
+        }
     }
 
     .springy-field.variant-bare .springy-native {

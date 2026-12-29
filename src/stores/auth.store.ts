@@ -15,6 +15,9 @@ export const useAuthStore = defineStore('auth', () => {
     const user = ref<User | null>(null);
     const isInitialized = ref(false);
     const isLoadingData = ref(false);
+    const hasLoadedData = ref(false);
+    const dataError = ref<string | null>(null);
+    const bootstrapError = ref<string | null>(null);
     const isSubmitting = ref(false);
     const authError = ref<string | null>(null);
 
@@ -25,6 +28,8 @@ export const useAuthStore = defineStore('auth', () => {
 
     const clearSessionData = () => {
         user.value = null;
+        hasLoadedData.value = false;
+        dataError.value = null;
         useSectionStore().reset();
         useCardStore().reset();
     };
@@ -32,13 +37,16 @@ export const useAuthStore = defineStore('auth', () => {
     const loadUserData = async (): Promise<void> => {
         const notifications = useNotificationStore();
         isLoadingData.value = true;
+        dataError.value = null;
         try {
             const { sections, cards } = await SectionApi.getSections();
             useSectionStore().setSections(sections);
             useCardStore().setCards(cards);
+            hasLoadedData.value = true;
         } catch (error) {
             const message =
                 error instanceof ApiError ? error.message : 'Не удалось загрузить данные';
+            dataError.value = message;
             Logger.error('loadUserData failed:', message);
             notifications.notifyError(message, {
                 actionLabel: 'Повторить',
@@ -57,18 +65,29 @@ export const useAuthStore = defineStore('auth', () => {
         }
     };
 
+    const isConnectivityError = (error: unknown): error is ApiError => {
+        return (
+            error instanceof ApiError &&
+            (error.status === 0 || error.status === 408 || error.status >= 500)
+        );
+    };
+
     const bootstrap = async (): Promise<void> => {
         if (isInitialized.value) return;
         if (bootstrapPromise) return bootstrapPromise;
 
         bootstrapPromise = (async () => {
+            bootstrapError.value = null;
             try {
                 const currentUser = await AuthApi.me();
                 user.value = currentUser;
                 syncUserTheme(currentUser);
                 await loadUserData();
-            } catch {
+            } catch (error) {
                 clearSessionData();
+                if (isConnectivityError(error)) {
+                    bootstrapError.value = error.message;
+                }
             } finally {
                 isInitialized.value = true;
                 bootstrapPromise = null;
@@ -76,6 +95,16 @@ export const useAuthStore = defineStore('auth', () => {
         })();
 
         return bootstrapPromise;
+    };
+
+    const retryBootstrap = async (): Promise<void> => {
+        isInitialized.value = false;
+        bootstrapError.value = null;
+        await bootstrap();
+    };
+
+    const dismissBootstrapError = () => {
+        bootstrapError.value = null;
     };
 
     const clearAuthError = () => {
@@ -187,9 +216,14 @@ export const useAuthStore = defineStore('auth', () => {
         isAuthenticated,
         isInitialized,
         isLoadingData,
+        hasLoadedData,
+        dataError,
+        bootstrapError,
         isSubmitting,
         authError,
         bootstrap,
+        retryBootstrap,
+        dismissBootstrapError,
         loadUserData,
         clearAuthError,
         login,

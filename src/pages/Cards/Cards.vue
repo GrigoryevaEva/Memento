@@ -4,9 +4,11 @@
 
     import { HOME_PATH } from '@/app/routing/constants';
 
+    import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
+
     import { useModalController } from '@/composables';
     import type { Card } from '@/domain';
-    import { useCardStore, useSectionStore } from '@/stores';
+    import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
     import CardItem from './components/Card.vue';
     import Modal from './components/Modal.vue';
@@ -14,12 +16,26 @@
     const route = useRoute();
     const router = useRouter();
 
+    const authStore = useAuthStore();
     const sectionStore = useSectionStore();
     const cardStore = useCardStore();
 
     const sectionId = computed(() => String(route.params.id ?? ''));
     const section = computed(() => sectionStore.getSectionById(sectionId.value));
     const sectionCards = computed(() => cardStore.getCardsBySection(sectionId.value));
+    const isInitialLoading = computed(
+        () => authStore.isLoadingData && sectionStore.isEmpty && cardStore.isEmpty
+    );
+    const hasInitialError = computed(
+        () => Boolean(authStore.dataError) && sectionStore.isEmpty && cardStore.isEmpty
+    );
+    const showHeaderCreateBtn = computed(
+        () =>
+            !isInitialLoading.value &&
+            !hasInitialError.value &&
+            Boolean(section.value) &&
+            sectionCards.value.length > 0
+    );
     const openCardId = computed(() =>
         typeof route.query.openCard === 'string' ? route.query.openCard : null
     );
@@ -90,6 +106,7 @@
             </div>
 
             <button
+                v-if="showHeaderCreateBtn"
                 type="button"
                 class="btn-block new-card-btn"
                 @click="handleOpenCreateModal"
@@ -98,8 +115,33 @@
             </button>
         </div>
 
+        <DataStateCard
+            v-if="isInitialLoading"
+            mode="loading"
+            title="Загружаем карточки…"
+            description="Подгружаем содержимое раздела."
+        />
+
+        <DataStateCard
+            v-else-if="hasInitialError"
+            mode="error"
+            title="Не удалось загрузить карточки"
+            :description="authStore.dataError ?? undefined"
+            :is-busy="authStore.isLoadingData"
+            @retry="authStore.loadUserData()"
+        />
+
+        <DataStateCard
+            v-else-if="!section"
+            mode="error"
+            title="Раздел не найден"
+            description="Возможно, раздел был удалён или ещё не загрузился."
+            action-label="К разделам"
+            @retry="handleGoBack"
+        />
+
         <div
-            v-if="!sectionCards.length"
+            v-else-if="!sectionCards.length"
             class="empty-page-wrap"
         >
             <div class="empty-box">
@@ -216,7 +258,15 @@
 
     @media (max-width: 768px) {
         .cards-page {
+            display: flex;
+            flex: 1 0 auto;
+            flex-direction: column;
+            min-height: 100%;
             padding-top: 14px;
+        }
+
+        .empty-box {
+            padding: 28px 18px;
         }
 
         .sec-bar {

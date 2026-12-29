@@ -13,6 +13,7 @@ import type { Card, Section } from '@/domain';
 import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
 import AuthPage from './Auth/Auth.vue';
+import CardsPage from './Cards/Cards.vue';
 import PlanPage from './Plan/Plan.vue';
 import RepetitionPage from './Repetition/Repetition.vue';
 import SectionsPage from './Sections/Sections.vue';
@@ -337,5 +338,65 @@ describe('Page components', () => {
 
         await flushPromises();
         expect(wrapper.text()).toContain('Book');
+    });
+
+    it('hides duplicate header create buttons when sections or cards are empty and shows error retry state', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        const authStore = useAuthStore();
+        authStore.isInitialized = true;
+
+        const emptySectionsWrapper = mount(SectionsPage, {
+            global: { plugins: [pinia, router], stubs: { Teleport: true } },
+        });
+        expect(emptySectionsWrapper.find('.create-section-btn').exists()).toBe(false);
+        expect(emptySectionsWrapper.find('.empty-box').exists()).toBe(true);
+
+        authStore.dataError = 'Не удалось связаться с сервером';
+        await flushPromises();
+        expect(emptySectionsWrapper.find('.state-card.is-error').exists()).toBe(true);
+        expect(emptySectionsWrapper.find('.empty-box').exists()).toBe(false);
+        authStore.dataError = null;
+
+        useSectionStore().setSections([demoSection]);
+        authStore.user = {
+            id: 'u1',
+            email: 'test@example.com',
+            createdAt: 1_750_000_000_000,
+        };
+        await router.push('/sections/s1/cards');
+        await router.isReady();
+
+        const emptyCardsWrapper = mount(CardsPage, {
+            global: { plugins: [pinia, router], stubs: { Teleport: true } },
+        });
+        expect(emptyCardsWrapper.find('.new-card-btn').exists()).toBe(false);
+        expect(emptyCardsWrapper.find('.empty-box').exists()).toBe(true);
+
+        const createCardSpy = vi.spyOn(CardApi, 'createCard').mockResolvedValueOnce({
+            ...dueCard2,
+            id: 'c-new',
+            name: 'Migrated',
+            text: 'Content',
+            repeatInfo: { level: 5, nextRepeat: Date.now() + 2 * 86_400_000 },
+        });
+
+        await emptyCardsWrapper.find('.empty-box button').trigger('click');
+        await emptyCardsWrapper.find('#cardName').setValue('Migrated');
+        await emptyCardsWrapper.find('#cardText').setValue('Content');
+        await emptyCardsWrapper.find('#cardInitialLevel').setValue('5');
+        await emptyCardsWrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(createCardSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                sectionId: 's1',
+                name: 'Migrated',
+                text: 'Content',
+                repeatInfo: expect.objectContaining({ level: 5 }),
+            })
+        );
+        expect(emptyCardsWrapper.find('.new-card-btn').exists()).toBe(true);
     });
 });

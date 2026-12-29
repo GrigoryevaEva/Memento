@@ -100,8 +100,7 @@ export function usePushNotifications() {
             await loadSettings();
         }
         if (!settings.value?.push_configured || !settings.value.vapid_public_key) {
-            errorMessage.value =
-                'Push-уведомления ещё не настроены на сервере (не заданы VAPID-ключи).';
+            errorMessage.value = 'Push-уведомления временно недоступны на сервере.';
             return false;
         }
 

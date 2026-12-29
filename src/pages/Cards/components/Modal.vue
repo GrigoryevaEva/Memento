@@ -4,7 +4,15 @@
     import SpringyInput from '@/shared/ui/components/SpringyInput.vue';
 
     import { useFlipModal } from '@/composables';
-    import type { Card } from '@/domain';
+    import {
+        buildInitialRepeatInfo,
+        type Card,
+        CARD_LEVEL_LIST,
+        CARD_LEVELS,
+        type CardLevel,
+        FIRST_LEVEL,
+        getCardLevelIntervalLabel,
+    } from '@/domain';
     import { useCardStore } from '@/stores';
 
     interface Props {
@@ -26,9 +34,10 @@
 
     const { isBackdropVisible, animateOpen, animateClose } = useFlipModal(dialogRef);
 
-    const formData = ref({
+    const formData = ref<{ name: string; text: string; initialLevel: CardLevel }>({
         name: props.card?.name ?? '',
         text: props.card?.text ?? '',
+        initialLevel: props.card?.repeatInfo.level ?? FIRST_LEVEL,
     });
 
     const nameError = ref(false);
@@ -41,15 +50,24 @@
             nameError.value = false;
             textError.value = false;
             if (type === 'create') {
-                formData.value = { name: '', text: '' };
+                formData.value = { name: '', text: '', initialLevel: FIRST_LEVEL };
             } else {
                 formData.value = {
                     name: card?.name ?? '',
                     text: card?.text ?? '',
+                    initialLevel: card?.repeatInfo.level ?? FIRST_LEVEL,
                 };
             }
         }
     );
+
+    const initialLevelHint = computed(() => {
+        const level = formData.value.initialLevel;
+        if (level === FIRST_LEVEL) {
+            return 'Карточка появится в повторении сразу как новая.';
+        }
+        return `Следующее повторение запланируется ${getCardLevelIntervalLabel(level)} (${CARD_LEVELS[level].percent}%).`;
+    });
 
     const triggerShake = () => {
         isShaking.value = false;
@@ -65,7 +83,7 @@
         nameError.value = false;
         textError.value = false;
         animateClose(() => {
-            formData.value = { name: '', text: '' };
+            formData.value = { name: '', text: '', initialLevel: FIRST_LEVEL };
             props.whenClose();
         });
     };
@@ -87,6 +105,7 @@
                 sectionId: props.sectionId,
                 name,
                 text,
+                repeatInfo: buildInitialRepeatInfo(formData.value.initialLevel, Date.now()),
             });
         } else if (props.card) {
             result = await cardStore.updateCard(props.card.id, { name, text });
@@ -94,6 +113,8 @@
 
         if (result) {
             handleClose();
+        } else {
+            triggerShake();
         }
     };
 
@@ -178,6 +199,28 @@
                     </div>
                 </div>
 
+                <div
+                    v-if="!isTypeUpdate"
+                    class="f-row"
+                >
+                    <label for="cardInitialLevel">НАЧАЛЬНЫЙ ЭТАП</label>
+                    <select
+                        id="cardInitialLevel"
+                        v-model.number="formData.initialLevel"
+                        class="stage-select"
+                        :disabled="cardStore.isSubmitting"
+                    >
+                        <option
+                            v-for="level in CARD_LEVEL_LIST"
+                            :key="level"
+                            :value="level"
+                        >
+                            Этап {{ level }} — {{ getCardLevelIntervalLabel(level) }}
+                        </option>
+                    </select>
+                    <p class="stage-hint">{{ initialLevelHint }}</p>
+                </div>
+
                 <div class="dialog-actions">
                     <button
                         type="submit"
@@ -203,5 +246,35 @@
 <style scoped lang="scss">
     .close-btn {
         padding: 6px 11px;
+    }
+
+    .stage-select {
+        width: 100%;
+        padding: 11px 14px;
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 0.94rem;
+        font-weight: 500;
+        background: var(--canvas);
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        cursor: pointer;
+
+        &:focus {
+            box-shadow: 3px 3px 0 var(--accent-3);
+            outline: none;
+        }
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    }
+
+    .stage-hint {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 0.78rem;
+        line-height: 1.4;
     }
 </style>

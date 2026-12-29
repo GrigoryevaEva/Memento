@@ -1,6 +1,6 @@
 module.exports = {
     root: true,
-    ignorePatterns: ['dist', 'node_modules', 'coverage'],
+    ignorePatterns: ['dist', 'node_modules', 'coverage', 'playwright-report', 'test-results'],
     env: {
         browser: true,
         es2021: true,

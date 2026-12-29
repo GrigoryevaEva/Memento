@@ -10,40 +10,42 @@
 </script>
 
 <template>
-    <TransitionGroup
-        tag="div"
-        name="toast-slide"
-        class="toast-stack"
-        role="status"
-        aria-live="polite"
-    >
-        <div
-            v-for="item in notificationStore.items"
-            :key="item.id"
-            class="toast"
-            :class="item.type"
+    <Teleport to="body">
+        <TransitionGroup
+            tag="div"
+            name="toast-slide"
+            class="toast-stack"
+            role="status"
+            aria-live="polite"
         >
-            <span class="toast-msg">{{ item.message }}</span>
-            <div class="toast-controls">
-                <button
-                    v-if="item.actionLabel && item.onAction"
-                    type="button"
-                    class="toast-act"
-                    @click="handleAction(item)"
-                >
-                    {{ item.actionLabel }}
-                </button>
-                <button
-                    type="button"
-                    class="toast-close"
-                    aria-label="Закрыть уведомление"
-                    @click="notificationStore.dismiss(item.id)"
-                >
-                    ✕
-                </button>
+            <div
+                v-for="item in notificationStore.items"
+                :key="item.id"
+                class="toast"
+                :class="item.type"
+            >
+                <span class="toast-msg">{{ item.message }}</span>
+                <div class="toast-controls">
+                    <button
+                        v-if="item.actionLabel && item.onAction"
+                        type="button"
+                        class="toast-act"
+                        @click="handleAction(item)"
+                    >
+                        {{ item.actionLabel }}
+                    </button>
+                    <button
+                        type="button"
+                        class="toast-close"
+                        aria-label="Закрыть уведомление"
+                        @click="notificationStore.dismiss(item.id)"
+                    >
+                        ✕
+                    </button>
+                </div>
             </div>
-        </div>
-    </TransitionGroup>
+        </TransitionGroup>
+    </Teleport>
 </template>
 
 <style scoped lang="scss">
@@ -51,12 +53,11 @@
         position: fixed;
         right: 20px;
         bottom: 24px;
-        z-index: 900;
+        z-index: 1200;
         display: flex;
         flex-direction: column;
         gap: 10px;
-        width: calc(100vw - 32px);
-        max-width: 390px;
+        width: min(390px, calc(100% - 32px));
         pointer-events: none;
     }
 
@@ -147,8 +148,10 @@
 
     @media (max-width: 768px) {
         .toast-stack {
-            right: 14px;
-            bottom: 92px;
+            right: 12px;
+            bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+            left: 12px;
+            width: auto;
         }
     }
 </style>

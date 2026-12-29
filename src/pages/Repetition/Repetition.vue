@@ -4,18 +4,28 @@
 
     import { HOME_PATH } from '@/app/routing/constants';
 
+    import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
+
     import { type Card, FIRST_LEVEL, isCardDueForRepetition } from '@/domain';
-    import { useCardStore, useSectionStore } from '@/stores';
+    import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
     import ProgressBar from './components/ProgressBar.vue';
     import ReviewCard from './components/ReviewCard.vue';
 
     type CardTransition = 'swipe-right' | 'swipe-left' | 'swipe-up' | 'nav-prev';
 
+    const authStore = useAuthStore();
     const sectionStore = useSectionStore();
     const cardStore = useCardStore();
     const route = useRoute();
     const router = useRouter();
+
+    const isInitialLoading = computed(
+        () => authStore.isLoadingData && sectionStore.isEmpty && cardStore.isEmpty
+    );
+    const hasInitialError = computed(
+        () => Boolean(authStore.dataError) && sectionStore.isEmpty && cardStore.isEmpty
+    );
 
     const targetCardId = computed(() =>
         typeof route.query.cardId === 'string' ? route.query.cardId : null
@@ -234,8 +244,24 @@
 
 <template>
     <div class="rep-stage">
+        <DataStateCard
+            v-if="isInitialLoading"
+            mode="loading"
+            title="Загружаем карточки для повторения…"
+            description="Проверяем, какие карточки готовы к сессии."
+        />
+
+        <DataStateCard
+            v-else-if="hasInitialError"
+            mode="error"
+            title="Не удалось загрузить повторение"
+            :description="authStore.dataError ?? undefined"
+            :is-busy="authStore.isLoadingData"
+            @retry="authStore.loadUserData()"
+        />
+
         <div
-            v-if="currentCard"
+            v-else-if="currentCard"
             class="rep-center-bundle"
         >
             <div class="rep-meta-bar">
@@ -680,7 +706,17 @@
 
     @media (max-width: 768px) {
         .rep-stage {
-            min-height: calc(100dvh - 170px);
+            flex: 1 0 auto;
+            width: 100%;
+            min-height: 100%;
+            padding: 14px 0;
+            overflow-x: clip;
+        }
+
+        .empty-poster {
+            min-height: 240px;
+            padding: 28px 18px;
+            box-shadow: 6px 6px 0 var(--shadow);
         }
 
         .deck-edge-arrow {
@@ -688,11 +724,11 @@
             height: 34px;
 
             &.prev-card-btn {
-                left: -12px;
+                left: -8px;
             }
 
             &.next-card-btn {
-                right: -12px;
+                right: -8px;
             }
         }
     }

@@ -81,8 +81,11 @@ describe('usePushNotifications composable & modal', () => {
         expect(composable.settings.value?.calendar_url).toContain('newtoken.ics');
     });
 
-    it('renders NotificationSettingsModal with Apple/iOS and Google Calendar links', async () => {
-        vi.spyOn(NotificationApi, 'getSettings').mockResolvedValue(mockSettings);
+    it('renders NotificationSettingsModal with compact copy, Apple/iOS and Google Calendar links, and error retry state', async () => {
+        const getSettingsSpy = vi
+            .spyOn(NotificationApi, 'getSettings')
+            .mockRejectedValueOnce(new Error('Network down'))
+            .mockResolvedValueOnce(mockSettings);
 
         const wrapper = mount(NotificationSettingsModal, {
             global: {
@@ -95,10 +98,21 @@ describe('usePushNotifications composable & modal', () => {
         await (wrapper.vm as unknown as { open: () => Promise<void> }).open();
         await wrapper.vm.$nextTick();
 
-        expect(wrapper.text()).toContain('Уведомления о повторениях');
-        expect(wrapper.text()).toContain('Push-уведомления (PWA)');
-        expect(wrapper.text()).toContain('Apple / iOS Календарь');
-        expect(wrapper.text()).toContain('Google Календарь');
+        expect(wrapper.text()).toContain('Не удалось загрузить настройки');
+        expect(wrapper.text()).toContain('Повторить');
+
+        await wrapper.find('.notif-state .primary-btn').trigger('click');
+        await wrapper.vm.$nextTick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await wrapper.vm.$nextTick();
+
+        expect(getSettingsSpy).toHaveBeenCalledTimes(2);
+        expect(wrapper.text()).toContain('Уведомления');
+        expect(wrapper.text()).toContain('Push-уведомления');
+        expect(wrapper.text()).not.toContain('VAPID');
+        expect(wrapper.text()).not.toContain('.ics');
+        expect(wrapper.text()).toContain('Apple / iOS');
+        expect(wrapper.text()).toContain('Google');
 
         const appleLink = wrapper.find('a[href^="webcal://"]');
         expect(appleLink.exists()).toBe(true);

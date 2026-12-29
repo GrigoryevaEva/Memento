@@ -289,17 +289,14 @@
     }
 
     .mobile-bottom-dock {
-        position: fixed;
-        right: 12px;
-        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-        left: 12px;
+        position: relative;
         z-index: 95;
         display: none;
-        padding: 5px;
+        flex: 0 0 auto;
+        width: 100%;
+        padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
         background: var(--surface-glass);
-        border: 2px solid var(--border);
-        border-radius: 20px;
-        box-shadow: 4px 4px 0 var(--shadow);
+        border-top: 2px solid var(--border);
         backdrop-filter: blur(16px);
     }
 

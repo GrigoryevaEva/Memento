@@ -106,11 +106,14 @@ html[data-theme='dark'] {
 
 html,
 body {
+    width: 100%;
+    max-width: 100%;
     min-height: 100dvh;
     color: var(--ink);
     font-family: var(--sans);
     background-color: var(--canvas);
     overflow-x: clip;
+    overscroll-behavior-x: none;
     transition:
         background-color 0.35s ease,
         color 0.35s ease;
@@ -243,8 +246,8 @@ body::before {
     font-family: var(--ui);
     font-size: 0.82rem;
     font-weight: 600;
-    letter-spacing: 0.01em;
     line-height: 1.2;
+    letter-spacing: 0.01em;
     background: var(--canvas);
     border: 2px solid var(--border);
     border-radius: 8px;
@@ -451,23 +454,50 @@ body::before {
 .empty-page-wrap {
     display: flex;
     flex-direction: column;
-    align-items: center;
     justify-content: center;
+    align-items: center;
     width: 100%;
     min-height: calc(100dvh - 320px);
 }
 
 @media (max-width: 768px) {
+    html,
+    body,
+    #app {
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
     .dialog-box {
-        padding: 22px 20px;
+        padding: 18px 16px;
+    }
+
+    .dialog-head {
+        margin-bottom: 14px;
     }
 
     .dialog-head h2 {
-        font-size: 1.08rem;
+        font-size: 1.04rem;
+    }
+
+    .dialog-actions {
+        margin-top: 16px;
+    }
+
+    .f-row {
+        margin-bottom: 12px;
+    }
+
+    .f-row label {
+        margin-bottom: 5px;
     }
 
     .empty-page-wrap {
-        min-height: calc(100dvh - 240px);
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: 8px 0;
     }
 }
 

@@ -7,13 +7,21 @@
     import SpringyInput from '@/shared/ui/components/SpringyInput.vue';
 
     import { type Card, LAST_LEVEL, type Section } from '@/domain';
-    import { useCardStore, useSectionStore } from '@/stores';
+    import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
     type PaletteItem = { type: 'section'; section: Section } | { type: 'card'; card: Card };
 
     const router = useRouter();
+    const authStore = useAuthStore();
     const sectionStore = useSectionStore();
     const cardStore = useCardStore();
+
+    const isInitialLoading = computed(
+        () => authStore.isLoadingData && sectionStore.isEmpty && cardStore.isEmpty
+    );
+    const hasInitialError = computed(
+        () => Boolean(authStore.dataError) && sectionStore.isEmpty && cardStore.isEmpty
+    );
 
     const isOpen = ref(false);
     const isBackdropVisible = ref(false);
@@ -339,70 +347,101 @@
                     :class="{ shown: resultsVisible }"
                     role="listbox"
                 >
-                    <template v-if="matchedSections.length">
-                        <div class="cmd-group-label">Разделы ({{ matchedSections.length }})</div>
-                        <button
-                            v-for="(section, idx) in matchedSections"
-                            :key="section.id"
-                            type="button"
-                            role="option"
-                            class="cmd-item"
-                            :class="{ active: activeIndex === idx }"
-                            :aria-selected="activeIndex === idx"
-                            @mouseenter="activeIndex = idx"
-                            @click="handleSelectSection(section.id)"
-                        >
-                            <div class="cmd-item-info">
-                                <strong>{{ section.name }}</strong>
-                                <small>
-                                    Карточек: {{ cardStore.getSectionStats(section.id).total }}
-                                </small>
-                            </div>
-                            <span
-                                v-if="cardStore.getSectionStats(section.id).overdueCount"
-                                class="pill overdue"
-                            >
-                                Просрочено:
-                                {{ cardStore.getSectionStats(section.id).overdueCount }}
-                            </span>
-                        </button>
-                    </template>
-
-                    <template v-if="matchedCards.length">
-                        <div class="cmd-group-label">Карточки ({{ matchedCards.length }})</div>
-                        <button
-                            v-for="(card, idx) in matchedCards"
-                            :key="card.id"
-                            type="button"
-                            role="option"
-                            class="cmd-item"
-                            :class="{ active: activeIndex === matchedSections.length + idx }"
-                            :aria-selected="activeIndex === matchedSections.length + idx"
-                            @mouseenter="activeIndex = matchedSections.length + idx"
-                            @click="handleSelectCard(card)"
-                        >
-                            <div class="cmd-item-info">
-                                <strong>{{ card.name }}</strong>
-                                <small>
-                                    {{ getSectionName(card.sectionId) }} · Этап
-                                    {{ card.repeatInfo.level }}/{{ LAST_LEVEL }}
-                                </small>
-                            </div>
-                            <span
-                                class="pill"
-                                :class="getCardStatusPill(card).cls"
-                            >
-                                {{ getCardStatusPill(card).label }}
-                            </span>
-                        </button>
-                    </template>
-
                     <div
-                        v-if="!matchedSections.length && !matchedCards.length"
+                        v-if="isInitialLoading"
                         class="cmd-empty"
                     >
-                        Ничего не найдено по запросу «{{ query }}»
+                        Загружаем разделы и карточки…
                     </div>
+
+                    <div
+                        v-else-if="hasInitialError"
+                        class="cmd-error-state"
+                        role="alert"
+                    >
+                        <p>{{ authStore.dataError }}</p>
+                        <button
+                            type="button"
+                            class="btn-outline cmd-retry-btn"
+                            :disabled="authStore.isLoadingData"
+                            @click="authStore.loadUserData()"
+                        >
+                            Повторить
+                        </button>
+                    </div>
+
+                    <template v-else>
+                        <template v-if="matchedSections.length">
+                            <div class="cmd-group-label">
+                                Разделы ({{ matchedSections.length }})
+                            </div>
+                            <button
+                                v-for="(section, idx) in matchedSections"
+                                :key="section.id"
+                                type="button"
+                                role="option"
+                                class="cmd-item"
+                                :class="{ active: activeIndex === idx }"
+                                :aria-selected="activeIndex === idx"
+                                @mouseenter="activeIndex = idx"
+                                @click="handleSelectSection(section.id)"
+                            >
+                                <div class="cmd-item-info">
+                                    <strong>{{ section.name }}</strong>
+                                    <small>
+                                        Карточек: {{ cardStore.getSectionStats(section.id).total }}
+                                    </small>
+                                </div>
+                                <span
+                                    v-if="cardStore.getSectionStats(section.id).overdueCount"
+                                    class="pill overdue"
+                                >
+                                    Просрочено:
+                                    {{ cardStore.getSectionStats(section.id).overdueCount }}
+                                </span>
+                            </button>
+                        </template>
+
+                        <template v-if="matchedCards.length">
+                            <div class="cmd-group-label">Карточки ({{ matchedCards.length }})</div>
+                            <button
+                                v-for="(card, idx) in matchedCards"
+                                :key="card.id"
+                                type="button"
+                                role="option"
+                                class="cmd-item"
+                                :class="{ active: activeIndex === matchedSections.length + idx }"
+                                :aria-selected="activeIndex === matchedSections.length + idx"
+                                @mouseenter="activeIndex = matchedSections.length + idx"
+                                @click="handleSelectCard(card)"
+                            >
+                                <div class="cmd-item-info">
+                                    <strong>{{ card.name }}</strong>
+                                    <small>
+                                        {{ getSectionName(card.sectionId) }} · Этап
+                                        {{ card.repeatInfo.level }}/{{ LAST_LEVEL }}
+                                    </small>
+                                </div>
+                                <span
+                                    class="pill"
+                                    :class="getCardStatusPill(card).cls"
+                                >
+                                    {{ getCardStatusPill(card).label }}
+                                </span>
+                            </button>
+                        </template>
+
+                        <div
+                            v-if="!matchedSections.length && !matchedCards.length"
+                            class="cmd-empty"
+                        >
+                            {{
+                                normalizedQuery
+                                    ? `Ничего не найдено по запросу «${query}»`
+                                    : 'Пока нет разделов и карточек'
+                            }}
+                        </div>
+                    </template>
                 </div>
             </div>
         </div>
@@ -535,5 +574,21 @@
         font-family: var(--mono);
         font-size: 0.78rem;
         text-align: center;
+    }
+
+    .cmd-error-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 24px 16px;
+        color: var(--muted);
+        font-size: 0.84rem;
+        text-align: center;
+    }
+
+    .cmd-retry-btn {
+        padding: 7px 14px;
+        font-size: 0.76rem;
     }
 </style>

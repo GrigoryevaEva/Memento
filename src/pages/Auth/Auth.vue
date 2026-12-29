@@ -199,8 +199,6 @@
                 class="auth-poster"
                 :class="{ shake: isShaking }"
             >
-                <div class="auth-wordmark">MEMENTO<span>.</span></div>
-
                 <div
                     class="auth-tabs-wrap"
                     :class="{ 'is-register': selectTab === 'register' }"
@@ -363,20 +361,20 @@
 
                     <h2 class="info-hero-title">Запоминай надолго по кривой Эббингауза</h2>
                     <p class="info-hero-desc">
-                        Создавай папки и карточки с конспектами — Memento сам рассчитает точный
-                        момент, когда знания пора освежить, чтобы они остались в долговременной
-                        памяти.
+                        Создавай карточки с конспектами — Memento сам подскажет момент, когда их
+                        пора повторить.
                     </p>
 
-                    <div class="guest-curve-card">
+                    <div class="guest-curve-card info-curve-card">
                         <div class="chart-top">
                             <span>R(t) = e<sup>−t/S</sup></span>
                             <span class="stages-label"> {{ LAST_LEVEL }} этапов закрепления </span>
                         </div>
                         <svg
+                            class="info-curve-svg"
                             viewBox="0 0 360 90"
                             width="100%"
-                            height="84"
+                            height="64"
                             fill="none"
                             aria-hidden="true"
                         >
@@ -393,22 +391,6 @@
                             />
                         </svg>
                     </div>
-
-                    <ul class="info-perks">
-                        <li>
-                            <span class="perk-num">01</span>
-                            <span>Конспекты, формулы и термины — разложены по цветным разделам</span>
-                        </li>
-                        <li>
-                            <span class="perk-num">02</span>
-                            <span>Умный план и календарь показывают, что повторить именно
-                                сегодня</span>
-                        </li>
-                        <li>
-                            <span class="perk-num">03</span>
-                            <span>Повторение свайпами без лишней зубрёжки</span>
-                        </li>
-                    </ul>
 
                     <div class="info-modal-actions">
                         <button
@@ -526,22 +508,11 @@
         box-shadow: 10px 10px 0 var(--accent-2);
     }
 
-    .auth-wordmark {
-        font-family: var(--display);
-        font-size: 1.75rem;
-        font-weight: 900;
-        text-align: center;
-
-        span {
-            color: var(--accent-2);
-        }
-    }
-
     .auth-tabs-wrap {
         position: relative;
         display: grid;
         grid-template-columns: 1fr 1fr;
-        margin: 16px 0 20px;
+        margin: 0 0 20px;
         padding: 4px;
         background: var(--canvas);
         border: 2px solid var(--border);
@@ -607,80 +578,61 @@
         text-align: center;
     }
 
-    /* Full-overlay Mobile Info Modal */
+    /* Compact Mobile Info Modal */
     .info-modal-backdrop {
-        padding: 16px;
+        padding: 14px;
     }
 
     .info-modal-box {
         display: flex;
         flex-direction: column;
-        gap: 16px;
-        width: min(520px, 100%);
-        max-height: 90dvh;
+        gap: 12px;
+        width: min(460px, 100%);
+        max-height: calc(100dvh - 28px);
+        padding: 18px;
+        box-shadow: 6px 6px 0 var(--accent-2);
         overflow-y: auto;
-        box-shadow: 10px 10px 0 var(--accent-2);
     }
 
     .info-modal-top {
         display: flex;
-        align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        align-items: center;
+        gap: 10px;
     }
 
     .close-btn {
-        padding: 6px 11px;
+        padding: 5px 10px;
     }
 
     .info-hero-title {
         font-family: var(--display);
-        font-size: clamp(1.32rem, 5.2vw, 1.85rem);
+        font-size: clamp(1.15rem, 4.6vw, 1.55rem);
         font-weight: 900;
-        line-height: 1.08;
+        line-height: 1.1;
         text-transform: uppercase;
     }
 
     .info-hero-desc {
         color: var(--muted);
-        font-size: 0.94rem;
-        line-height: 1.55;
+        font-size: 0.88rem;
+        line-height: 1.45;
     }
 
-    .info-perks {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        margin: 2px 0;
-        padding: 0;
-        list-style: none;
-
-        li {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            font-size: 0.88rem;
-            line-height: 1.45;
-        }
+    .info-curve-card {
+        padding: 12px 14px;
+        box-shadow: 4px 4px 0 var(--hero-shadow);
     }
 
-    .perk-num {
-        flex-shrink: 0;
-        padding: 2px 6px;
-        color: var(--on-accent-3);
-        font-family: var(--mono);
-        font-size: 0.68rem;
-        font-weight: 800;
-        background: var(--accent-3);
-        border: 1.5px solid var(--border);
-        border-radius: 5px;
+    .info-curve-svg {
+        display: block;
     }
 
     .info-modal-actions {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        margin-top: 4px;
+        gap: 8px;
+        margin-top: 2px;
     }
 
     .info-cta {
@@ -694,12 +646,25 @@
 
         .guest-layout {
             grid-template-columns: 1fr;
-            max-width: 440px;
             gap: 0;
+            max-width: 440px;
         }
 
         .guest-pitch-desktop {
             display: none;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .auth-center-stage {
+            flex: 1 0 auto;
+            min-height: 100%;
+            padding: 14px 0;
+        }
+
+        .auth-poster {
+            padding: 20px 18px;
+            box-shadow: 6px 6px 0 var(--accent-2);
         }
     }
 </style>

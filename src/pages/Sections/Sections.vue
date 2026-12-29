@@ -1,16 +1,29 @@
 <script setup lang="ts">
-    import { ref } from 'vue';
+    import { computed, ref } from 'vue';
+
+    import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
 
     import { useModalController } from '@/composables';
     import type { Section } from '@/domain';
-    import { useCardStore, useSectionStore } from '@/stores';
+    import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
     import Modal from './components/Modal.vue';
     import SectionCard from './components/Section.vue';
     import TimeRepetitionLabel from './components/TimeRepetitionLabel.vue';
 
+    const authStore = useAuthStore();
     const cardStore = useCardStore();
     const sectionStore = useSectionStore();
+
+    const isInitialLoading = computed(
+        () => authStore.isLoadingData && sectionStore.isEmpty && cardStore.isEmpty
+    );
+    const hasInitialError = computed(
+        () => Boolean(authStore.dataError) && sectionStore.isEmpty && cardStore.isEmpty
+    );
+    const showHeaderCreateBtn = computed(
+        () => !isInitialLoading.value && !hasInitialError.value && !sectionStore.isEmpty
+    );
 
     const { isOpen: isOpenModal, triggerEl, open, close } = useModalController();
 
@@ -76,6 +89,7 @@
         <div class="sec-bar">
             <h1>Мои разделы</h1>
             <button
+                v-if="showHeaderCreateBtn"
                 type="button"
                 class="btn-block create-section-btn"
                 @click="handleOpenCreateModal"
@@ -84,8 +98,24 @@
             </button>
         </div>
 
+        <DataStateCard
+            v-if="isInitialLoading"
+            mode="loading"
+            title="Загружаем разделы…"
+            description="Подготавливаем ваши разделы и расписание повторений."
+        />
+
+        <DataStateCard
+            v-else-if="hasInitialError"
+            mode="error"
+            title="Не удалось загрузить разделы"
+            :description="authStore.dataError ?? undefined"
+            :is-busy="authStore.isLoadingData"
+            @retry="authStore.loadUserData()"
+        />
+
         <div
-            v-if="sectionStore.isEmpty"
+            v-else-if="sectionStore.isEmpty"
             class="empty-page-wrap"
         >
             <div class="empty-box">
@@ -196,7 +226,15 @@
 
     @media (max-width: 768px) {
         .sections-page {
+            display: flex;
+            flex: 1 0 auto;
+            flex-direction: column;
+            min-height: 100%;
             padding-top: 14px;
+        }
+
+        .empty-box {
+            padding: 28px 18px;
         }
 
         .sec-bar {

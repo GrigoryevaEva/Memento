@@ -1,8 +1,9 @@
 <script setup lang="ts">
-    import { onBeforeUnmount, onMounted, provide, ref } from 'vue';
-    import { useRouter } from 'vue-router';
+    import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+    import { useRoute, useRouter } from 'vue-router';
 
     import CommandPalette from '@/shared/ui/components/CommandPalette.vue';
+    import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
     import NotificationSettingsModal from '@/shared/ui/components/NotificationSettingsModal.vue';
     import ToastContainer from '@/shared/ui/components/ToastContainer.vue';
 
@@ -12,6 +13,7 @@
     import { AUTH_PATH, HOME_PATH } from './routing/constants';
     import Navigation from './routing/Navigation.vue';
 
+    const route = useRoute();
     const router = useRouter();
     const authStore = useAuthStore();
     const { isDark, initTheme, toggleTheme } = useTheme();
@@ -19,8 +21,18 @@
     const commandPaletteRef = ref<InstanceType<typeof CommandPalette> | null>(null);
     const notificationModalRef = ref<InstanceType<typeof NotificationSettingsModal> | null>(null);
     const giantCurveRef = ref<SVGSVGElement | null>(null);
+    const viewsStageRef = ref<HTMLElement | null>(null);
     const guestInfoTriggerSeq = ref(0);
     const guestInfoTriggerEl = ref<HTMLElement | null>(null);
+
+    watch(
+        () => route.fullPath,
+        () => {
+            if (viewsStageRef.value) {
+                viewsStageRef.value.scrollTop = 0;
+            }
+        }
+    );
 
     provide('guestInfoControl', {
         triggerSeq: guestInfoTriggerSeq,
@@ -88,12 +100,29 @@
     const handleOpenNotifications = () => {
         void notificationModalRef.value?.open();
     };
+
+    const handleRetryBootstrap = async () => {
+        await authStore.retryBootstrap();
+        if (authStore.isAuthenticated && route.path === AUTH_PATH) {
+            await router.push(HOME_PATH);
+        } else if (!authStore.isAuthenticated && !authStore.bootstrapError) {
+            await router.push(AUTH_PATH);
+        }
+    };
+
+    const handleContinueToLogin = () => {
+        authStore.dismissBootstrapError();
+        void router.push(AUTH_PATH);
+    };
 </script>
 
 <template>
     <div
         class="app-root"
-        :class="{ 'guest-mode': !authStore.isAuthenticated }"
+        :class="{
+            'guest-mode': !authStore.isAuthenticated,
+            'is-bootstrapping': !authStore.isInitialized || Boolean(authStore.bootstrapError),
+        }"
     >
         <div
             id="themeWave"
@@ -101,23 +130,31 @@
             aria-hidden="true"
         />
 
-        <svg
-            ref="giantCurveRef"
-            class="giant-curve"
-            viewBox="0 0 900 500"
-            fill="none"
+        <div
+            class="bg-decor-layer"
             aria-hidden="true"
         >
-            <path
-                d="M-20 40 C 140 280, 220 350, 320 365 L 320 75 C 480 210, 610 250, 740 265 L 740 90 C 820 140, 880 165, 960 175"
-                stroke="var(--curve-bg-stroke)"
-                stroke-width="44"
-                stroke-linecap="square"
-            />
-        </svg>
+            <svg
+                ref="giantCurveRef"
+                class="giant-curve"
+                viewBox="0 0 900 500"
+                fill="none"
+                aria-hidden="true"
+            >
+                <path
+                    d="M-20 40 C 140 280, 220 350, 320 365 L 320 75 C 480 210, 610 250, 740 265 L 740 90 C 820 140, 880 165, 960 175"
+                    stroke="var(--curve-bg-stroke)"
+                    stroke-width="44"
+                    stroke-linecap="square"
+                />
+            </svg>
+        </div>
 
         <div class="shell">
-            <header class="brand-masthead">
+            <header
+                v-if="authStore.isInitialized && !authStore.bootstrapError"
+                class="brand-masthead"
+            >
                 <div class="brand-left">
                     <button
                         type="button"
@@ -342,7 +379,10 @@
                 </div>
             </div>
 
-            <main class="views-stage">
+            <main
+                ref="viewsStageRef"
+                class="views-stage"
+            >
                 <div
                     v-if="!authStore.isInitialized"
                     class="bootstrap-loader"
@@ -350,6 +390,17 @@
                     <div class="loader-wordmark">MEMENTO<span>.</span></div>
                     <div class="loader-sub">Загрузка данных…</div>
                 </div>
+
+                <DataStateCard
+                    v-else-if="authStore.bootstrapError"
+                    mode="error"
+                    title="Нет связи с сервером"
+                    :description="authStore.bootstrapError"
+                    action-label="Повторить"
+                    secondary-action-label="Перейти ко входу"
+                    @retry="handleRetryBootstrap"
+                    @secondary="handleContinueToLogin"
+                />
 
                 <RouterView
                     v-else
@@ -391,22 +442,38 @@
         width: 100%;
         min-height: 100dvh;
         padding-bottom: 108px;
+        overflow-x: clip;
+
+        &.guest-mode {
+            padding-bottom: 24px;
+        }
+
+        &.is-bootstrapping {
+            padding-bottom: 0;
+        }
     }
 
     .theme-wave {
         position: fixed;
-        inset: 0;
         z-index: 9999;
+        inset: 0;
         opacity: 0;
         pointer-events: none;
         clip-path: circle(0 at 50% 50%);
     }
 
-    .giant-curve {
+    .bg-decor-layer {
         position: fixed;
+        z-index: 0;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .giant-curve {
+        position: absolute;
         top: -30px;
         right: -110px;
-        z-index: 0;
         width: min(940px, 86vw);
         height: 520px;
         opacity: var(--curve-bg-opacity);
@@ -714,10 +781,10 @@
     .bootstrap-loader {
         display: flex;
         flex-direction: column;
-        align-items: center;
         justify-content: center;
+        align-items: center;
         gap: 14px;
-        min-height: 45vh;
+        min-height: calc(100dvh - 36px);
     }
 
     .loader-wordmark {
@@ -754,8 +821,27 @@
     }
 
     @media (max-width: 768px) {
+        .app-root {
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+            min-height: 0;
+            padding-bottom: 0;
+            overflow: hidden;
+
+            &.guest-mode {
+                padding-bottom: 0;
+            }
+        }
+
         .shell {
-            padding: 0 16px 0;
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            width: 100%;
+            min-height: 0;
+            padding: 0;
+            overflow: hidden;
         }
 
         .sticky-nav-wrap {
@@ -771,33 +857,73 @@
         }
 
         .brand-masthead {
-            position: sticky;
-            top: 0;
+            position: relative;
             z-index: 90;
+            flex: 0 0 auto;
             flex-wrap: nowrap;
             gap: 10px;
-            margin: 0 -16px;
-            padding: 12px 16px;
+            margin: 0;
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
             background: var(--surface-glass);
             border-bottom: 2px solid var(--border);
             backdrop-filter: blur(14px);
         }
 
         .guest-mode .brand-masthead {
-            padding-bottom: 12px;
+            padding-bottom: 10px;
+        }
+
+        .views-stage {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            width: 100%;
+            min-height: 0;
+            padding: 0 16px 16px;
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior-x: none;
+            overscroll-behavior-y: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .bootstrap-loader {
+            flex: 1 1 auto;
+            min-height: 100%;
         }
 
         .brand-right {
             flex-shrink: 0;
-            gap: 8px;
+            gap: 6px;
         }
 
         .wordmark {
-            font-size: clamp(1.38rem, 5.8vw, 2.2rem);
+            font-size: clamp(1.16rem, 4.9vw, 1.85rem);
+        }
+
+        .mobile-search-btn {
+            padding: 0 10px;
+            font-size: 0.74rem;
         }
 
         .issue-tag {
             display: none;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .brand-masthead {
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+        }
+
+        .mobile-search-btn {
+            justify-content: center;
+            width: 36px;
+            padding: 0;
+
+            span {
+                display: none;
+            }
         }
     }
 </style>
