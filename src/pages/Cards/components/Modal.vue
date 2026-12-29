@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import { computed, onMounted, ref, watch } from 'vue';
 
+    import CustomSelect, { type SelectOption } from '@/shared/ui/components/CustomSelect.vue';
     import SpringyInput from '@/shared/ui/components/SpringyInput.vue';
 
     import { useFlipModal } from '@/composables';
@@ -60,6 +61,16 @@
             }
         }
     );
+
+    const stageOptions: SelectOption[] = CARD_LEVEL_LIST.map((level) => ({
+        value: level,
+        label: `Этап ${level} — ${getCardLevelIntervalLabel(level)}`,
+        meta: level === FIRST_LEVEL ? '0%' : `${CARD_LEVELS[level].percent}%`,
+    }));
+
+    const handleSelectInitialLevel = (value: string | number) => {
+        formData.value.initialLevel = Number(value) as CardLevel;
+    };
 
     const initialLevelHint = computed(() => {
         const level = formData.value.initialLevel;
@@ -204,20 +215,14 @@
                     class="f-row"
                 >
                     <label for="cardInitialLevel">НАЧАЛЬНЫЙ ЭТАП</label>
-                    <select
+                    <CustomSelect
                         id="cardInitialLevel"
-                        v-model.number="formData.initialLevel"
-                        class="stage-select"
+                        :model-value="formData.initialLevel"
+                        :options="stageOptions"
+                        aria-label="Начальный этап"
                         :disabled="cardStore.isSubmitting"
-                    >
-                        <option
-                            v-for="level in CARD_LEVEL_LIST"
-                            :key="level"
-                            :value="level"
-                        >
-                            Этап {{ level }} — {{ getCardLevelIntervalLabel(level) }}
-                        </option>
-                    </select>
+                        @update:model-value="handleSelectInitialLevel"
+                    />
                     <p class="stage-hint">{{ initialLevelHint }}</p>
                 </div>
 
@@ -246,29 +251,6 @@
 <style scoped lang="scss">
     .close-btn {
         padding: 6px 11px;
-    }
-
-    .stage-select {
-        width: 100%;
-        padding: 11px 14px;
-        color: var(--ink);
-        font-family: var(--sans);
-        font-size: 0.94rem;
-        font-weight: 500;
-        background: var(--canvas);
-        border: 2px solid var(--border);
-        border-radius: 10px;
-        cursor: pointer;
-
-        &:focus {
-            box-shadow: 3px 3px 0 var(--accent-3);
-            outline: none;
-        }
-
-        &:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
     }
 
     .stage-hint {

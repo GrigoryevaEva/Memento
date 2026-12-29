@@ -385,7 +385,9 @@ describe('Page components', () => {
         await emptyCardsWrapper.find('.empty-box button').trigger('click');
         await emptyCardsWrapper.find('#cardName').setValue('Migrated');
         await emptyCardsWrapper.find('#cardText').setValue('Content');
-        await emptyCardsWrapper.find('#cardInitialLevel').setValue('5');
+        await emptyCardsWrapper.find('#cardInitialLevel').trigger('click');
+        await flushPromises();
+        await emptyCardsWrapper.find('.ios-option[data-value="5"]').trigger('click');
         await emptyCardsWrapper.find('form').trigger('submit');
         await flushPromises();
 

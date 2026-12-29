@@ -362,7 +362,8 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         await page.locator('.empty-box button').click();
         await page.locator('#cardName').fill('Migrated Word');
         await page.locator('#cardText').fill('Перенесённый термин');
-        await page.locator('#cardInitialLevel').selectOption('5');
+        await page.locator('#cardInitialLevel').click();
+        await page.locator('.ios-option[data-value="5"]').click();
         await page.locator('.dialog-actions button[type="submit"]').click();
 
         await expect(page.locator('.b-item')).toHaveCount(1);
