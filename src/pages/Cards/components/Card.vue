@@ -1,5 +1,8 @@
 <script setup lang="ts">
     import { computed, ref, watch } from 'vue';
+    import { useRouter } from 'vue-router';
+
+    import { REPETITION_PATH } from '@/app/routing/constants';
 
     import {
         type Card,
@@ -23,6 +26,7 @@
     });
 
     const cardStore = useCardStore();
+    const router = useRouter();
     const isExpanded = ref(props.initialExpanded);
 
     watch(
@@ -35,6 +39,7 @@
     );
 
     const status = computed(() => cardStore.getCardStatus(props.card));
+    const canReviewNow = computed(() => status.value === 'ready' || status.value === 'overdue');
 
     const statusClass = computed(() => {
         if (status.value === 'overdue') return 'overdue';
@@ -79,6 +84,13 @@
     };
 
     const handleDelete = () => cardStore.deleteCardWithUndo(props.card.id);
+
+    const handleGoToRepetition = () => {
+        void router.push({
+            path: REPETITION_PATH,
+            query: { cardId: props.card.id },
+        });
+    };
 </script>
 
 <template>
@@ -89,12 +101,23 @@
     >
         <div class="b-item-head">
             <div class="b-item-head-left">
-                <span
-                    class="pill status-pill"
-                    :class="statusClass"
-                >
-                    {{ statusText }}
-                </span>
+                <div class="b-item-badges-row">
+                    <span
+                        class="pill status-pill"
+                        :class="statusClass"
+                    >
+                        {{ statusText }}
+                    </span>
+                    <button
+                        v-if="canReviewNow"
+                        type="button"
+                        class="review-jump-btn"
+                        title="Перейти к повторению этой карточки"
+                        @click="handleGoToRepetition"
+                    >
+                        Повторить →
+                    </button>
+                </div>
                 <h3 class="b-item-title">{{ card.name }}</h3>
             </div>
 
@@ -247,8 +270,43 @@
         min-width: 0;
     }
 
+    .b-item-badges-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
     .status-pill {
         align-self: flex-start;
+    }
+
+    .review-jump-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 10px;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        background: var(--canvas);
+        border: 1.5px solid var(--border);
+        border-radius: 6px;
+        transition:
+            background-color 0.15s ease,
+            color 0.15s ease,
+            transform 0.14s ease,
+            box-shadow 0.14s ease;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--on-accent-3);
+            background: var(--accent-3);
+            box-shadow: 2px 2px 0 var(--shadow);
+            transform: translate(-1px, -1px);
+        }
     }
 
     .b-item-title {

@@ -314,4 +314,28 @@ describe('Page components', () => {
         expect(router.currentRoute.value.path).toBe('/sections/s1/cards');
         expect(router.currentRoute.value.query.openCard).toBe('c2');
     });
+
+    it('Repetition page focuses specific card when opened with cardId query param', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        useAuthStore().isInitialized = true;
+        useAuthStore().user = {
+            id: 'u1',
+            email: 'test@example.com',
+            createdAt: 1_750_000_000_000,
+        };
+        await router.push({ path: '/repetition', query: { cardId: 'c2' } });
+        await router.isReady();
+
+        useSectionStore().setSections([demoSection]);
+        useCardStore().setCards([dueCard1, dueCard2]);
+
+        const wrapper = mount(RepetitionPage, {
+            global: { plugins: [pinia, router] },
+        });
+
+        await flushPromises();
+        expect(wrapper.text()).toContain('Book');
+    });
 });

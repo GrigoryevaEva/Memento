@@ -1,6 +1,6 @@
 <script setup lang="ts">
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-    import { useRouter } from 'vue-router';
+    import { useRoute, useRouter } from 'vue-router';
 
     import { HOME_PATH } from '@/app/routing/constants';
 
@@ -14,7 +14,12 @@
 
     const sectionStore = useSectionStore();
     const cardStore = useCardStore();
+    const route = useRoute();
     const router = useRouter();
+
+    const targetCardId = computed(() =>
+        typeof route.query.cardId === 'string' ? route.query.cardId : null
+    );
 
     const sessionQueue = ref<string[]>([]);
     const currentIndex = ref(0);
@@ -86,21 +91,45 @@
         )
     );
 
+    const focusTargetCard = (cardId: string | null) => {
+        if (!cardId) return;
+        const card = cardStore.getCardById(cardId);
+        if (!card || !isCardDueForRepetition(card, Date.now())) return;
+
+        if (!sessionQueue.value.includes(cardId)) {
+            sessionQueue.value = [cardId, ...sessionQueue.value];
+            initialTotal.value = Math.max(initialTotal.value, sessionQueue.value.length);
+            sessionInitialized.value = true;
+        }
+
+        if (hideNewCards.value && card.repeatInfo.level === FIRST_LEVEL) {
+            hideNewCards.value = false;
+        }
+
+        const idx = activeQueueCards.value.findIndex((c) => c.id === cardId);
+        if (idx !== -1) {
+            currentIndex.value = idx;
+        }
+    };
+
     const initSession = () => {
         const due = cardStore.dueCards;
-        if (due.length === 0) return;
+        if (due.length === 0 && !targetCardId.value) return;
         sessionQueue.value = due.map((card) => card.id);
         currentIndex.value = 0;
         initialTotal.value = due.length;
         completedCount.value = 0;
-        sessionInitialized.value = true;
+        sessionInitialized.value = sessionQueue.value.length > 0;
+        focusTargetCard(targetCardId.value);
     };
 
     watch(
-        () => cardStore.dueCards.length,
-        (count) => {
-            if (!sessionInitialized.value && count > 0) {
+        [() => cardStore.dueCards.length, targetCardId],
+        ([count, cardId]) => {
+            if (!sessionInitialized.value && (count > 0 || Boolean(cardId))) {
                 initSession();
+            } else if (cardId) {
+                focusTargetCard(cardId);
             }
         },
         { immediate: true }
