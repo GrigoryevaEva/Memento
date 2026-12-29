@@ -11,23 +11,25 @@
         whenRemember: (card: Card) => void;
         whenForget: (card: Card) => void;
         whenNext?: () => void;
+        whenPrev?: () => void;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         disabled: false,
         canNavigate: false,
         whenNext: undefined,
+        whenPrev: undefined,
     });
 
     const cardStore = useCardStore();
     const isTextVisible = ref(false);
 
-    // Swipe Deck interactive drag state
+    // Touch & pointer horizontal swipe state for navigating cards
     const isDragging = ref(false);
     const dragX = ref(0);
-    const dragY = ref(0);
-    let pointerStartX = 0;
-    let pointerStartY = 0;
+    let startX = 0;
+    let startY = 0;
+    let swipeAxis: 'none' | 'x' | 'y' = 'none';
     let activePointerId: number | null = null;
 
     watch(
@@ -36,7 +38,8 @@
             isTextVisible.value = false;
             isDragging.value = false;
             dragX.value = 0;
-            dragY.value = 0;
+            swipeAxis = 'none';
+            activePointerId = null;
         }
     );
 
@@ -47,66 +50,102 @@
         return props.card.repeatInfo.level === 0 ? 'Новая' : 'К повторению';
     });
 
-    const swipeHint = computed<'remember' | 'forget' | 'skip' | null>(() => {
-        if (!isDragging.value) return null;
-        if (dragX.value > 55) return 'remember';
-        if (dragX.value < -55) return 'forget';
-        if (dragY.value < -65 && Math.abs(dragX.value) < 60 && props.canNavigate && props.whenNext)
-            return 'skip';
-        return null;
-    });
-
-    const swipeHintLabel = computed(() => {
-        if (swipeHint.value === 'remember') return 'ПОМНЮ ✓';
-        if (swipeHint.value === 'forget') return 'ПОВТОРИТЬ ✕';
-        if (swipeHint.value === 'skip') return 'ПОЗЖЕ ↷';
-        return '';
-    });
-
     const dragStyle = computed(() => {
-        if (!isDragging.value && dragX.value === 0 && dragY.value === 0) return {};
-        const rotate = Math.max(-16, Math.min(16, dragX.value * 0.055));
+        if (!isDragging.value && dragX.value === 0) return {};
+        const rotate = Math.max(-10, Math.min(10, dragX.value * 0.035));
         return {
-            transform: `translate3d(${dragX.value}px, ${dragY.value}px, 0) rotate(${rotate}deg)`,
+            transform: `translate3d(${dragX.value}px, 0, 0) rotate(${rotate}deg)`,
             transition: isDragging.value
                 ? 'none'
-                : 'transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                : 'transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1)',
         };
     });
 
-    const onPointerDown = (e: PointerEvent) => {
-        if (props.disabled) return;
-        const target = e.target as HTMLElement | null;
-        if (target?.closest('button, a, input, textarea, .rep-a')) return;
-        activePointerId = e.pointerId;
-        pointerStartX = e.clientX;
-        pointerStartY = e.clientY;
+    const shouldIgnoreStart = (target: EventTarget | null) =>
+        target instanceof HTMLElement &&
+        Boolean(target.closest('button, a, input, textarea, .rep-a'));
+
+    const beginSwipe = (clientX: number, clientY: number) => {
+        startX = clientX;
+        startY = clientY;
+        swipeAxis = 'none';
         isDragging.value = true;
+    };
+
+    const moveSwipe = (clientX: number, clientY: number): boolean => {
+        if (!isDragging.value) return false;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+
+        if (swipeAxis === 'none') {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return false;
+            swipeAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        }
+
+        if (swipeAxis === 'x') {
+            dragX.value = dx;
+            return true;
+        }
+        return false;
+    };
+
+    const finishSwipe = () => {
+        if (!isDragging.value) return;
+        const dx = dragX.value;
+        const axis = swipeAxis;
+        isDragging.value = false;
+        dragX.value = 0;
+        swipeAxis = 'none';
+
+        if (axis !== 'x' || !props.canNavigate) return;
+
+        if (dx < -65) {
+            props.whenNext?.();
+        } else if (dx > 65) {
+            props.whenPrev?.();
+        }
+    };
+
+    // Touch events (reliable on iOS Safari & Android)
+    const onTouchStart = (e: TouchEvent) => {
+        if (props.disabled || !props.canNavigate || e.touches.length !== 1) return;
+        if (shouldIgnoreStart(e.target)) return;
+        const touch = e.touches[0]!;
+        beginSwipe(touch.clientX, touch.clientY);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+        if (!isDragging.value || e.touches.length !== 1) return;
+        const touch = e.touches[0]!;
+        const capturedX = moveSwipe(touch.clientX, touch.clientY);
+        if (capturedX && e.cancelable) {
+            e.preventDefault();
+        }
+    };
+
+    const onTouchEnd = () => {
+        finishSwipe();
+    };
+
+    // Mouse pointer events (desktop drag)
+    const onPointerDown = (e: PointerEvent) => {
+        if (e.pointerType === 'touch') return;
+        if (props.disabled || !props.canNavigate || e.button !== 0) return;
+        if (shouldIgnoreStart(e.target)) return;
+        activePointerId = e.pointerId;
+        beginSwipe(e.clientX, e.clientY);
         (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
     };
 
     const onPointerMove = (e: PointerEvent) => {
-        if (!isDragging.value || activePointerId !== e.pointerId) return;
-        dragX.value = e.clientX - pointerStartX;
-        dragY.value = (e.clientY - pointerStartY) * 0.65;
+        if (e.pointerType === 'touch' || activePointerId !== e.pointerId) return;
+        moveSwipe(e.clientX, e.clientY);
     };
 
     const onPointerUp = (e: PointerEvent) => {
-        if (!isDragging.value || activePointerId !== e.pointerId) return;
+        if (e.pointerType === 'touch' || activePointerId !== e.pointerId) return;
         activePointerId = null;
-        const dx = dragX.value;
-        const dy = dragY.value;
-        isDragging.value = false;
-        dragX.value = 0;
-        dragY.value = 0;
-
-        if (dx > 95) {
-            props.whenRemember(props.card);
-        } else if (dx < -95) {
-            props.whenForget(props.card);
-        } else if (dy < -90 && Math.abs(dx) < 70 && props.canNavigate && props.whenNext) {
-            props.whenNext();
-        }
+        finishSwipe();
     };
 
     const handleCheckText = () => {
@@ -120,36 +159,22 @@
     const handleForget = () => {
         props.whenForget(props.card);
     };
-
-    const handleNext = () => {
-        props.whenNext?.();
-    };
 </script>
 
 <template>
     <div
         class="rep-poster"
-        :class="{
-            'is-dragging': isDragging,
-            'hint-remember': swipeHint === 'remember',
-            'hint-forget': swipeHint === 'forget',
-            'hint-skip': swipeHint === 'skip',
-        }"
+        :class="{ 'is-dragging': isDragging }"
         :style="dragStyle"
+        @touchstart="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchEnd"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
         @pointercancel="onPointerUp"
     >
-        <div
-            v-if="swipeHint"
-            class="swipe-stamp"
-            :class="`stamp-${swipeHint}`"
-            aria-hidden="true"
-        >
-            {{ swipeHintLabel }}
-        </div>
-
         <div class="rep-head">
             <div class="rep-head-row">
                 <span
@@ -158,17 +183,6 @@
                 >
                     {{ statusLabel }} · ЭТАП {{ card.repeatInfo.level }}
                 </span>
-
-                <button
-                    v-if="canNavigate && whenNext"
-                    type="button"
-                    class="skip-btn"
-                    title="Перейти к следующей карточке"
-                    :disabled="disabled"
-                    @click="handleNext"
-                >
-                    Позже ↷
-                </button>
             </div>
             <h2 class="rep-q">{{ card.name }}</h2>
         </div>
@@ -248,7 +262,7 @@
         justify-content: space-between;
         gap: 24px;
         min-height: 370px;
-        padding: 32px;
+        padding: 32px 36px;
         background: var(--surface);
         border: 3px solid var(--border);
         border-radius: 18px;
@@ -260,53 +274,6 @@
         &.is-dragging {
             cursor: grabbing;
         }
-
-        &.hint-remember {
-            border-color: var(--ok);
-            box-shadow: 10px 10px 0 var(--ok);
-        }
-
-        &.hint-forget {
-            border-color: var(--accent-2);
-            box-shadow: 10px 10px 0 var(--accent-2);
-        }
-
-        &.hint-skip {
-            border-color: var(--muted);
-        }
-    }
-
-    .swipe-stamp {
-        position: absolute;
-        top: 18px;
-        right: 22px;
-        z-index: 5;
-        padding: 6px 12px;
-        font-family: var(--display);
-        font-size: 0.78rem;
-        font-weight: 900;
-        letter-spacing: 0.06em;
-        border: 2.5px solid var(--border);
-        border-radius: 8px;
-        pointer-events: none;
-        transform: rotate(6deg);
-
-        &.stamp-remember {
-            color: var(--on-ok);
-            background: var(--ok);
-        }
-
-        &.stamp-forget {
-            color: var(--on-accent-2);
-            background: var(--accent-2);
-            transform: rotate(-6deg);
-        }
-
-        &.stamp-skip {
-            color: var(--ink);
-            background: var(--accent-3);
-            transform: rotate(0deg);
-        }
     }
 
     .rep-head-row {
@@ -316,37 +283,6 @@
         justify-content: space-between;
         gap: 10px;
         margin-bottom: 14px;
-    }
-
-    .skip-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 5px 11px;
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        background: var(--canvas);
-        border: 1.5px solid var(--border);
-        border-radius: 8px;
-        transition:
-            color 0.15s ease,
-            background-color 0.15s ease,
-            transform 0.14s ease;
-        cursor: pointer;
-
-        &:hover:not(:disabled) {
-            color: var(--ink);
-            background: var(--surface-soft);
-            transform: translateY(-1px);
-        }
-
-        &:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
     }
 
     .rep-q {
@@ -421,7 +357,7 @@
     @media (max-width: 768px) {
         .rep-poster {
             min-height: 320px;
-            padding: 22px 18px;
+            padding: 22px 24px;
         }
 
         .rep-actions {

@@ -142,16 +142,16 @@
     );
 
     const queuePositionLabel = computed(() => {
-        const len = activeQueueCards.value.length;
-        if (len === 0) return '0 / 0';
-        return `${currentIndex.value + 1} / ${len}`;
+        const total = effectiveTotal.value;
+        const step = Math.min(completedCount.value + 1, Math.max(1, total));
+        return `${step} / ${total}`;
     });
 
     const handleGoHome = () => router.push(HOME_PATH);
 
     const handleNextCard = () => {
         if (isAdvancing.value || activeQueueCards.value.length <= 1) return;
-        exitDirection.value = 'swipe-up';
+        exitDirection.value = 'swipe-left';
         currentIndex.value = (currentIndex.value + 1) % activeQueueCards.value.length;
         reviewStepKey.value += 1;
     };
@@ -240,7 +240,7 @@
         >
             <div class="rep-meta-bar">
                 <span class="rep-section-label"> РАЗДЕЛ «{{ curSectionName.toUpperCase() }}» </span>
-                <span class="rep-step"> ПРОЙДЕНО {{ completedCount }} / {{ effectiveTotal }} </span>
+                <span class="rep-step">{{ queuePositionLabel }}</span>
             </div>
 
             <ProgressBar
@@ -249,6 +249,54 @@
             />
 
             <div class="swipe-deck-wrap">
+                <button
+                    v-if="canNavigate"
+                    type="button"
+                    class="deck-edge-arrow prev-card-btn"
+                    title="Предыдущая карточка (←)"
+                    aria-label="Предыдущая карточка"
+                    :disabled="cardStore.isSubmitting || isAdvancing"
+                    @click="handlePrevCard"
+                >
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                </button>
+
+                <button
+                    v-if="canNavigate"
+                    type="button"
+                    class="deck-edge-arrow next-card-btn"
+                    title="Следующая карточка (→)"
+                    aria-label="Следующая карточка"
+                    :disabled="cardStore.isSubmitting || isAdvancing"
+                    @click="handleNextCard"
+                >
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                </button>
+
                 <div
                     v-if="deckBackCount >= 2"
                     class="deck-ghost deck-ghost-2"
@@ -272,39 +320,12 @@
                         :when-remember="handleRemember"
                         :when-forget="handleForget"
                         :when-next="handleNextCard"
+                        :when-prev="handlePrevCard"
                     />
                 </Transition>
             </div>
 
             <div class="rep-footer-controls">
-                <div
-                    v-if="canNavigate"
-                    class="queue-nav"
-                    aria-label="Перемещение по очереди карточек"
-                >
-                    <button
-                        type="button"
-                        class="nav-arrow-btn prev-card-btn"
-                        title="Предыдущая карточка (←)"
-                        aria-label="Предыдущая карточка"
-                        :disabled="cardStore.isSubmitting || isAdvancing"
-                        @click="handlePrevCard"
-                    >
-                        ←
-                    </button>
-                    <span class="queue-pos">{{ queuePositionLabel }}</span>
-                    <button
-                        type="button"
-                        class="nav-arrow-btn next-card-btn"
-                        title="Следующая карточка (→)"
-                        aria-label="Следующая карточка"
-                        :disabled="cardStore.isSubmitting || isAdvancing"
-                        @click="handleNextCard"
-                    >
-                        →
-                    </button>
-                </div>
-
                 <label class="hide-new-toggle">
                     <input
                         v-model="hideNewCards"
@@ -404,6 +425,52 @@
         padding-bottom: 18px;
     }
 
+    .deck-edge-arrow {
+        position: absolute;
+        top: calc(50% - 9px);
+        z-index: 6;
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        color: var(--ink);
+        background: var(--surface);
+        border: 2.5px solid var(--border);
+        border-radius: 50%;
+        box-shadow: 3px 3px 0 var(--shadow);
+        transform: translateY(-50%);
+        transition:
+            background-color 0.15s ease,
+            color 0.15s ease,
+            transform 0.15s ease,
+            box-shadow 0.15s ease;
+        cursor: pointer;
+
+        &.prev-card-btn {
+            left: -19px;
+        }
+
+        &.next-card-btn {
+            right: -19px;
+        }
+
+        &:hover:not(:disabled) {
+            color: var(--on-accent-3);
+            background: var(--accent-3);
+            box-shadow: 4px 4px 0 var(--shadow);
+            transform: translateY(-50%) scale(1.08);
+        }
+
+        &:active:not(:disabled) {
+            transform: translateY(-50%) scale(0.96);
+        }
+
+        &:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    }
+
     .deck-ghost {
         position: absolute;
         inset: 0 0 18px;
@@ -438,56 +505,6 @@
         justify-content: center;
         gap: 12px;
         margin-top: 18px;
-    }
-
-    .queue-nav {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 6px;
-        background: var(--surface);
-        border: 2px solid var(--border);
-        border-radius: 999px;
-        box-shadow: 3px 3px 0 var(--shadow);
-    }
-
-    .nav-arrow-btn {
-        display: grid;
-        place-items: center;
-        width: 30px;
-        height: 30px;
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.9rem;
-        font-weight: 700;
-        background: var(--canvas);
-        border: 1.5px solid var(--border);
-        border-radius: 50%;
-        transition:
-            background-color 0.14s ease,
-            color 0.14s ease,
-            transform 0.14s ease;
-        cursor: pointer;
-
-        &:hover:not(:disabled) {
-            color: var(--on-accent-3);
-            background: var(--accent-3);
-            transform: scale(1.06);
-        }
-
-        &:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-    }
-
-    .queue-pos {
-        min-width: 48px;
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.74rem;
-        font-weight: 700;
-        text-align: center;
     }
 
     .hide-new-toggle {
@@ -664,6 +681,19 @@
     @media (max-width: 768px) {
         .rep-stage {
             min-height: calc(100dvh - 170px);
+        }
+
+        .deck-edge-arrow {
+            width: 34px;
+            height: 34px;
+
+            &.prev-card-btn {
+                left: -12px;
+            }
+
+            &.next-card-btn {
+                right: -12px;
+            }
         }
     }
 </style>
