@@ -1,113 +1,145 @@
 <script setup lang="ts">
-    import { computed } from 'vue';
+    import { computed, ref } from 'vue';
     import { useRouter } from 'vue-router';
 
-    import { HOME_PATH } from '@/app/routing/constants';
-
-    import IconSprite from '@/shared/ui/assets/icons/IconSprite.vue';
-    import CustomButton from '@/shared/ui/components/CustomButton.vue';
-    import CustomText from '@/shared/ui/components/CustomText.vue';
+    import { HOME_PATH, REPETITION_PATH } from '@/app/routing/constants';
 
     import { useCardStore } from '@/stores';
 
     import PlanCard from './components/Card.vue';
+    import PlanCalendar from './components/PlanCalendar.vue';
 
     const cardStore = useCardStore();
     const router = useRouter();
 
-    const handleTransferToHome = () => router.push(HOME_PATH);
+    const selectedDateKey = ref<string | null>(null);
+
+    const toDateKey = (ms: number): string => {
+        const d = new Date(ms);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    };
 
     const cards = computed(() => cardStore.plannedCards);
+
+    const filteredCards = computed(() => {
+        if (!selectedDateKey.value) return cards.value;
+        return cards.value.filter(
+            (card) => toDateKey(card.repeatInfo.nextRepeat) === selectedDateKey.value
+        );
+    });
+
+    const handleTransferToHome = () => router.push(HOME_PATH);
+    const handleTransferToRepetition = () => router.push(REPETITION_PATH);
 </script>
 
 <template>
-    <div class="planPage">
-        <div class="planHeader">
-            <CustomButton
-                theme="transparent"
-                :shadow="false"
-                icon="arrowLeft"
-                aria-label="На главную"
-                :when-click="handleTransferToHome"
-            />
-            <CustomText
-                text="План повторений"
-                type="header"
-            />
+    <div class="plan-page">
+        <div class="sec-bar">
+            <h1>План повторений</h1>
+            <button
+                v-if="cardStore.hasDueCards"
+                type="button"
+                class="btn-block"
+                @click="handleTransferToRepetition"
+            >
+                Повторить сейчас →
+            </button>
         </div>
 
         <div
             v-if="!cards.length"
-            class="emptyContainer"
+            class="empty-page-wrap"
         >
-            <IconSprite
-                name="checkCircle"
-                class="icon"
-            />
-            <CustomText
-                class="emptyText"
-                text="Нет запланированных повторений"
-                size="lg"
-            />
-            <CustomButton
-                text="На главную"
-                size="200"
-                :when-click="handleTransferToHome"
-            />
+            <div class="empty-box">
+                <h2>Нет запланированных повторений</h2>
+                <p>Как только вы пройдёте первое повторение карточек, здесь появится расписание.</p>
+                <button
+                    type="button"
+                    class="btn-block"
+                    @click="handleTransferToHome"
+                >
+                    На главную →
+                </button>
+            </div>
         </div>
 
-        <div
-            v-else
-            class="cardsTile"
-        >
-            <PlanCard
-                v-for="card in cards"
-                :key="card.id"
-                :card="card"
+        <template v-else>
+            <PlanCalendar
+                :cards="cards"
+                :selected-date-key="selectedDateKey"
+                @select-date="selectedDateKey = $event"
             />
-        </div>
+
+            <div class="plan-list">
+                <PlanCard
+                    v-for="card in filteredCards"
+                    :key="card.id"
+                    :card="card"
+                />
+            </div>
+        </template>
     </div>
 </template>
 
 <style scoped lang="scss">
-    .planPage {
-        display: flex;
-        flex-direction: column;
-        gap: var(--gap-6);
-        flex: 1;
+    .plan-page {
         width: 100%;
     }
 
-    .planHeader {
+    .sec-bar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: var(--gap-4);
-    }
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
 
-    .emptyContainer {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: var(--gap-6);
-        flex: 1;
-        min-height: 18rem;
-
-        .icon {
-            width: 4rem;
-            height: 4rem;
-            color: var(--bg-purple-300);
-        }
-
-        .emptyText {
-            text-align: center;
+        h1 {
+            font-family: var(--display);
+            font-size: clamp(1.38rem, 2.5vw, 2rem);
+            font-weight: 900;
+            text-transform: uppercase;
         }
     }
 
-    .cardsTile {
+    .plan-list {
         display: flex;
         flex-direction: column;
-        gap: var(--gap-4);
-        width: 100%;
+        gap: 12px;
+    }
+
+    .empty-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        width: min(560px, 100%);
+        padding: 48px 24px;
+        text-align: center;
+        background: var(--surface);
+        border: 2.5px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: 6px 6px 0 var(--shadow);
+
+        h2 {
+            font-family: var(--display);
+            font-size: clamp(1.05rem, 2.2vw, 1.35rem);
+            font-weight: 700;
+        }
+
+        p {
+            max-width: 440px;
+            color: var(--muted);
+            font-size: 0.94rem;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .plan-page {
+            padding-top: 14px;
+        }
     }
 </style>

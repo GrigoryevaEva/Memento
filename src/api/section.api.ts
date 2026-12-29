@@ -1,7 +1,12 @@
 import type { Card, CreateSectionPayload, Section, UpdateSectionPayload } from '@/domain';
 
 import { apiClient } from './client';
-import { mapSectionFromDTO, mapSectionsWithCardsFromDTO } from './mappers';
+import {
+    mapCreateSectionToDTO,
+    mapSectionFromDTO,
+    mapSectionsWithCardsFromDTO,
+    mapUpdateSectionToDTO,
+} from './mappers';
 import type { SectionDTO } from './types';
 
 export const SectionApi = {
@@ -11,12 +16,18 @@ export const SectionApi = {
     },
 
     async createSection(payload: CreateSectionPayload): Promise<Section> {
-        const dto = await apiClient.post<SectionDTO>('/api/section', payload);
+        const dto = await apiClient.post<SectionDTO>(
+            '/api/section',
+            mapCreateSectionToDTO(payload)
+        );
         return mapSectionFromDTO(dto);
     },
 
     async updateSection(sectionId: string, payload: UpdateSectionPayload): Promise<Section> {
-        const dto = await apiClient.patch<SectionDTO>(`/api/section/${sectionId}`, payload);
+        const dto = await apiClient.patch<SectionDTO>(
+            `/api/section/${sectionId}`,
+            mapUpdateSectionToDTO(payload)
+        );
         return mapSectionFromDTO(dto);
     },
 

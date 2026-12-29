@@ -2,15 +2,25 @@ import {
     type Card,
     clampCardLevel,
     type CreateCardPayload,
+    type CreateSectionPayload,
     FIRST_LEVEL,
     type Section,
     SECTION_COLORS,
     type SectionColor,
     type UpdateCardPayload,
+    type UpdateSectionPayload,
     type User,
 } from '@/domain';
 
-import type { CardDTO, CreateCardDTO, SectionDTO, UpdateCardDTO, UserDTO } from './types';
+import type {
+    CardDTO,
+    CreateCardDTO,
+    CreateSectionDTO,
+    SectionDTO,
+    UpdateCardDTO,
+    UpdateSectionDTO,
+    UserDTO,
+} from './types';
 
 const MS_THRESHOLD = 1_000_000_000_000;
 
@@ -60,7 +70,29 @@ export function mapSectionFromDTO(dto: SectionDTO): Section {
         id: dto.id,
         name: dto.name,
         color: normalizeSectionColor(dto.color),
+        isHiddenFromReview: Boolean(dto.is_hidden_from_review),
     };
+}
+
+export function mapCreateSectionToDTO(payload: CreateSectionPayload): CreateSectionDTO {
+    const dto: CreateSectionDTO = {
+        name: payload.name,
+        color: payload.color,
+    };
+    if (payload.isHiddenFromReview !== undefined) {
+        dto.is_hidden_from_review = payload.isHiddenFromReview;
+    }
+    return dto;
+}
+
+export function mapUpdateSectionToDTO(payload: UpdateSectionPayload): UpdateSectionDTO {
+    const dto: UpdateSectionDTO = {};
+    if (payload.name !== undefined) dto.name = payload.name;
+    if (payload.color !== undefined) dto.color = payload.color;
+    if (payload.isHiddenFromReview !== undefined) {
+        dto.is_hidden_from_review = payload.isHiddenFromReview;
+    }
+    return dto;
 }
 
 export function mapCardFromDTO(dto: CardDTO): Card {

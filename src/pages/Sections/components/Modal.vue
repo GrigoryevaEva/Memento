@@ -1,38 +1,57 @@
 <script setup lang="ts">
-    import { computed, ref, useTemplateRef, watch } from 'vue';
+    import { computed, onMounted, ref, watch } from 'vue';
 
-    import CustomButton from '@/shared/ui/components/CustomButton.vue';
-    import CustomInput from '@/shared/ui/components/CustomInput.vue';
-    import CustomText from '@/shared/ui/components/CustomText.vue';
+    import SpringyInput from '@/shared/ui/components/SpringyInput.vue';
 
+    import { useFlipModal } from '@/composables';
     import { type Section, SECTION_COLORS, type SectionColor } from '@/domain';
     import { useSectionStore } from '@/stores';
 
     interface Props {
         section: Section | null;
         type: 'create' | 'update';
+        triggerEl?: HTMLElement | null;
         whenClose: () => void;
     }
 
-    const props = defineProps<Props>();
+    const props = withDefaults(defineProps<Props>(), {
+        triggerEl: null,
+    });
+
+    const SECTION_COLOR_LABELS: Record<SectionColor, string> = {
+        purple: 'Лаймовый',
+        blue: 'Синий',
+        green: 'Изумрудный',
+        orange: 'Красный',
+        pink: 'Графитовый',
+        yellow: 'Жёлтый',
+    };
 
     const sectionStore = useSectionStore();
-    const sectionForm = useTemplateRef('sectionForm');
+    const dialogRef = ref<HTMLElement | null>(null);
+    const nameInputRef = ref<InstanceType<typeof SpringyInput> | null>(null);
+    const hasError = ref(false);
+    const isShaking = ref(false);
 
-    const formData = ref<{ name: string; color: SectionColor }>({
+    const { isBackdropVisible, animateOpen, animateClose } = useFlipModal(dialogRef);
+
+    const formData = ref<{ name: string; color: SectionColor; isHiddenFromReview: boolean }>({
         name: props.section?.name ?? '',
         color: props.section?.color ?? SECTION_COLORS[0],
+        isHiddenFromReview: Boolean(props.section?.isHiddenFromReview),
     });
 
     watch(
         () => [props.type, props.section] as const,
         ([type, section]) => {
+            hasError.value = false;
             if (type === 'create') {
-                formData.value = { name: '', color: SECTION_COLORS[0] };
+                formData.value = { name: '', color: SECTION_COLORS[0], isHiddenFromReview: false };
             } else {
                 formData.value = {
                     name: section?.name ?? '',
                     color: section?.color ?? SECTION_COLORS[0],
+                    isHiddenFromReview: Boolean(section?.isHiddenFromReview),
                 };
             }
         }
@@ -40,22 +59,36 @@
 
     const isTypeUpdate = computed(() => props.type === 'update');
 
-    const handleClose = () => {
-        formData.value = { name: '', color: SECTION_COLORS[0] };
-        props.whenClose();
+    const triggerShake = () => {
+        isShaking.value = false;
+        requestAnimationFrame(() => {
+            isShaking.value = true;
+            setTimeout(() => {
+                isShaking.value = false;
+            }, 360);
+        });
     };
 
-    const submitForm = () => {
-        sectionForm.value?.requestSubmit();
+    const handleClose = () => {
+        hasError.value = false;
+        animateClose(() => {
+            formData.value = { name: '', color: SECTION_COLORS[0], isHiddenFromReview: false };
+            props.whenClose();
+        });
     };
 
     const handleSubmit = async () => {
         const name = formData.value.name.trim();
-        if (!name) return;
+        if (!name) {
+            hasError.value = true;
+            triggerShake();
+            return;
+        }
 
         const payload = {
             name,
             color: formData.value.color,
+            isHiddenFromReview: formData.value.isHiddenFromReview,
         };
 
         let result = null;
@@ -73,134 +106,218 @@
     const handleSelectColor = (color: SectionColor) => {
         formData.value.color = color;
     };
+
+    onMounted(() => {
+        void animateOpen(props.triggerEl);
+        setTimeout(() => nameInputRef.value?.focus(), 80);
+    });
 </script>
 
 <template>
-    <div class="modal">
-        <CustomText
-            :text="isTypeUpdate ? 'Редактировать раздел' : 'Новый раздел'"
-            size="lg"
-        />
-        <form
-            ref="sectionForm"
-            @submit.prevent="handleSubmit"
+    <div
+        class="modal-backdrop"
+        :class="{ visible: isBackdropVisible }"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="isTypeUpdate ? 'Редактировать раздел' : 'Новый раздел'"
+        @click.self="handleClose"
+    >
+        <div
+            ref="dialogRef"
+            class="dialog-box"
+            :class="{ shake: isShaking }"
         >
-            <CustomInput
-                id="sectionName"
-                v-model="formData.name"
-                type="text"
-                placeholder="Название раздела"
-                :disabled="sectionStore.isSubmitting"
-                required
-            />
-        </form>
-        <div class="colorContainer">
-            <CustomText
-                class="label"
-                text="Цвет:"
-                size="sm"
-            />
-            <div class="colorTile">
+            <div class="dialog-head">
+                <h2>{{ isTypeUpdate ? 'Редактировать раздел' : 'Новый раздел' }}</h2>
                 <button
-                    v-for="color in SECTION_COLORS"
-                    :key="color"
                     type="button"
-                    class="color"
-                    :aria-label="`Цвет ${color}`"
-                    :aria-pressed="color === formData.color"
-                    :class="{
-                        [color]: true,
-                        select: color === formData.color,
-                    }"
-                    @click="handleSelectColor(color)"
-                ></button>
+                    class="btn-outline close-btn"
+                    aria-label="Закрыть окно"
+                    @click="handleClose"
+                >
+                    ✕
+                </button>
             </div>
-        </div>
-        <div class="buttonsContainer">
-            <CustomButton
-                class="button"
-                :disabled="sectionStore.isSubmitting"
-                :text="isTypeUpdate ? 'Сохранить' : 'Создать'"
-                :when-click="submitForm"
-            />
-            <CustomButton
-                class="button cancel"
-                text="Отмена"
-                theme="transparent"
-                :shadow="false"
-                :disabled="sectionStore.isSubmitting"
-                :when-click="handleClose"
-            />
+
+            <form
+                novalidate
+                @submit.prevent="handleSubmit"
+            >
+                <div
+                    class="f-row"
+                    :class="{ 'has-error': hasError }"
+                >
+                    <label for="sectionName">НАЗВАНИЕ РАЗДЕЛА</label>
+                    <SpringyInput
+                        id="sectionName"
+                        ref="nameInputRef"
+                        v-model="formData.name"
+                        type="text"
+                        placeholder="Например: Системный дизайн"
+                        :disabled="sectionStore.isSubmitting"
+                        @input="hasError = false"
+                    />
+                    <div
+                        v-if="hasError"
+                        class="field-err"
+                        role="alert"
+                    >
+                        Название не может быть пустым
+                    </div>
+                </div>
+
+                <div class="f-row color-row">
+                    <label class="color-label">ЦВЕТ КОРЕШКА</label>
+                    <div class="color-picker">
+                        <button
+                            v-for="color in SECTION_COLORS"
+                            :key="color"
+                            type="button"
+                            class="color-dot"
+                            :class="[`sp-${color}`, { selected: color === formData.color }]"
+                            :title="SECTION_COLOR_LABELS[color]"
+                            :aria-label="`Цвет: ${SECTION_COLOR_LABELS[color]}`"
+                            :aria-pressed="color === formData.color"
+                            @click="handleSelectColor(color)"
+                        />
+                    </div>
+                </div>
+
+                <div class="f-row">
+                    <label class="toggle-row">
+                        <input
+                            v-model="formData.isHiddenFromReview"
+                            type="checkbox"
+                            class="toggle-checkbox"
+                            :disabled="sectionStore.isSubmitting"
+                        />
+                        <span
+                            class="toggle-track"
+                            aria-hidden="true"
+                        >
+                            <span class="toggle-knob" />
+                        </span>
+                        <span class="toggle-label">Скрыть раздел от повторения</span>
+                    </label>
+                </div>
+
+                <div class="dialog-actions">
+                    <button
+                        type="submit"
+                        class="btn-block"
+                        :disabled="sectionStore.isSubmitting"
+                    >
+                        {{ isTypeUpdate ? 'Сохранить' : 'Создать' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="btn-outline"
+                        :disabled="sectionStore.isSubmitting"
+                        @click="handleClose"
+                    >
+                        Отмена
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </template>
 
 <style scoped lang="scss">
-    .modal {
+    .close-btn {
+        padding: 6px 11px;
+    }
+
+    .color-row {
+        margin-top: 20px;
+    }
+
+    .color-label {
+        margin-bottom: 12px !important;
+    }
+
+    .color-picker {
         display: flex;
-        flex-direction: column;
-        gap: var(--gap-5);
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-top: 2px;
+    }
 
-        width: 100%;
-        background-color: var(--bg-white);
-        padding: var(--padding-6);
-        border-radius: var(--radius-3xl);
-        box-shadow: var(--shadow-lg);
+    .color-dot {
+        width: 42px;
+        height: 42px;
+        border: 2.5px solid var(--border);
+        border-radius: 10px;
+        transition:
+            transform 0.15s ease,
+            box-shadow 0.15s ease;
+        cursor: pointer;
 
-        .colorContainer {
-            display: flex;
-            flex-direction: column;
-            gap: var(--gap-2);
-
-            .label {
-                color: var(--text-purple-650);
-            }
-
-            .colorTile {
-                display: flex;
-                gap: var(--gap-2);
-                flex-wrap: wrap;
-
-                .color {
-                    width: 3rem;
-                    height: 3rem;
-                    border-radius: var(--radius-full);
-                    border: 4px solid transparent;
-                    transition:
-                        border-color 0.15s,
-                        transform 0.15s;
-
-                    &:hover {
-                        transform: scale(1.06);
-                    }
-                }
-
-                $colors: 'purple', 'pink', 'blue', 'green', 'yellow', 'orange';
-                @each $color in $colors {
-                    .#{$color} {
-                        background-color: var(--bg-#{$color}-200);
-                    }
-                }
-
-                .select {
-                    border-color: var(--border-purple-400);
-                }
-            }
+        &:hover {
+            transform: scale(1.08);
         }
 
-        .buttonsContainer {
-            display: flex;
-            gap: var(--gap-3);
-            flex-wrap: wrap;
-
-            .button {
-                border-radius: var(--radius-3xl);
-                padding: var(--padding-3) var(--padding-5);
-            }
-
-            .cancel {
-                border: 2px var(--border-purple-200) solid;
-            }
+        &.selected {
+            box-shadow:
+                0 0 0 3px var(--surface),
+                0 0 0 5.5px var(--ink);
+            transform: scale(1.08);
         }
+    }
+
+    .toggle-row {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 0 !important;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .toggle-checkbox {
+        position: absolute;
+        width: 1px !important;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .toggle-track {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        width: 42px;
+        height: 24px;
+        padding: 2px;
+        background: var(--canvas);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+        transition: background-color 0.22s ease;
+    }
+
+    .toggle-knob {
+        width: 16px;
+        height: 16px;
+        background: var(--ink);
+        border-radius: 50%;
+        transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .toggle-checkbox:checked + .toggle-track {
+        background: var(--accent-3);
+
+        .toggle-knob {
+            background: var(--on-accent-3);
+            transform: translateX(18px);
+        }
+    }
+
+    .toggle-label {
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 0.94rem;
+        font-weight: 500;
+        text-transform: none;
     }
 </style>

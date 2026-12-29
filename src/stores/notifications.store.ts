@@ -3,10 +3,17 @@ import { ref } from 'vue';
 
 export type NotificationType = 'error' | 'success' | 'info';
 
+export interface NotificationAction {
+    actionLabel: string;
+    onAction: () => void;
+}
+
 export interface NotificationItem {
     id: number;
     type: NotificationType;
     message: string;
+    actionLabel?: string;
+    onAction?: () => void;
 }
 
 const AUTO_DISMISS_MS = 4500;
@@ -25,9 +32,20 @@ export const useNotificationStore = defineStore('notifications', () => {
         items.value = items.value.filter((item) => item.id !== id);
     };
 
-    const push = (type: NotificationType, message: string, durationMs = AUTO_DISMISS_MS) => {
+    const push = (
+        type: NotificationType,
+        message: string,
+        durationMs = AUTO_DISMISS_MS,
+        action?: NotificationAction
+    ) => {
         const id = nextId++;
-        items.value.push({ id, type, message });
+        items.value.push({
+            id,
+            type,
+            message,
+            actionLabel: action?.actionLabel,
+            onAction: action?.onAction,
+        });
 
         if (durationMs > 0) {
             const timer = setTimeout(() => dismiss(id), durationMs);
@@ -37,9 +55,12 @@ export const useNotificationStore = defineStore('notifications', () => {
         return id;
     };
 
-    const notifyError = (message: string) => push('error', message);
-    const notifySuccess = (message: string) => push('success', message);
-    const notifyInfo = (message: string) => push('info', message);
+    const notifyError = (message: string, action?: NotificationAction) =>
+        push('error', message, AUTO_DISMISS_MS, action);
+    const notifySuccess = (message: string, action?: NotificationAction) =>
+        push('success', message, AUTO_DISMISS_MS, action);
+    const notifyInfo = (message: string, action?: NotificationAction) =>
+        push('info', message, AUTO_DISMISS_MS, action);
 
     const clear = () => {
         timers.forEach((timer) => clearTimeout(timer));

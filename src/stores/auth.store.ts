@@ -39,7 +39,12 @@ export const useAuthStore = defineStore('auth', () => {
             const message =
                 error instanceof ApiError ? error.message : 'Не удалось загрузить данные';
             Logger.error('loadUserData failed:', message);
-            notifications.notifyError(message);
+            notifications.notifyError(message, {
+                actionLabel: 'Повторить',
+                onAction: () => {
+                    void loadUserData();
+                },
+            });
         } finally {
             isLoadingData.value = false;
         }

@@ -1,10 +1,9 @@
 <script setup lang="ts">
-    import { computed, ref, useTemplateRef, watch } from 'vue';
+    import { computed, onMounted, ref, watch } from 'vue';
 
-    import CustomButton from '@/shared/ui/components/CustomButton.vue';
-    import CustomInput from '@/shared/ui/components/CustomInput.vue';
-    import CustomText from '@/shared/ui/components/CustomText.vue';
+    import SpringyInput from '@/shared/ui/components/SpringyInput.vue';
 
+    import { useFlipModal } from '@/composables';
     import type { Card } from '@/domain';
     import { useCardStore } from '@/stores';
 
@@ -12,23 +11,35 @@
         sectionId: string;
         card: Card | null;
         type: 'create' | 'update';
+        triggerEl?: HTMLElement | null;
         whenClose: () => void;
     }
 
-    const props = defineProps<Props>();
+    const props = withDefaults(defineProps<Props>(), {
+        triggerEl: null,
+    });
 
     const cardStore = useCardStore();
     const isTypeUpdate = computed(() => props.type === 'update');
-    const cardForm = useTemplateRef('cardForm');
+    const dialogRef = ref<HTMLElement | null>(null);
+    const nameInputRef = ref<InstanceType<typeof SpringyInput> | null>(null);
+
+    const { isBackdropVisible, animateOpen, animateClose } = useFlipModal(dialogRef);
 
     const formData = ref({
         name: props.card?.name ?? '',
         text: props.card?.text ?? '',
     });
 
+    const nameError = ref(false);
+    const textError = ref(false);
+    const isShaking = ref(false);
+
     watch(
         () => [props.type, props.card] as const,
         ([type, card]) => {
+            nameError.value = false;
+            textError.value = false;
             if (type === 'create') {
                 formData.value = { name: '', text: '' };
             } else {
@@ -40,19 +51,35 @@
         }
     );
 
-    const handleClose = () => {
-        formData.value = { name: '', text: '' };
-        props.whenClose();
+    const triggerShake = () => {
+        isShaking.value = false;
+        requestAnimationFrame(() => {
+            isShaking.value = true;
+            setTimeout(() => {
+                isShaking.value = false;
+            }, 360);
+        });
     };
 
-    const submitForm = () => {
-        cardForm.value?.requestSubmit();
+    const handleClose = () => {
+        nameError.value = false;
+        textError.value = false;
+        animateClose(() => {
+            formData.value = { name: '', text: '' };
+            props.whenClose();
+        });
     };
 
     const handleSubmit = async () => {
         const name = formData.value.name.trim();
         const text = formData.value.text.trim();
-        if (!name || !text) return;
+        nameError.value = !name;
+        textError.value = !text;
+
+        if (!name || !text) {
+            triggerShake();
+            return;
+        }
 
         let result = null;
         if (props.type === 'create') {
@@ -69,87 +96,112 @@
             handleClose();
         }
     };
+
+    onMounted(() => {
+        void animateOpen(props.triggerEl);
+        setTimeout(() => nameInputRef.value?.focus(), 80);
+    });
 </script>
 
 <template>
-    <div class="modal">
-        <CustomText
-            :text="isTypeUpdate ? 'Редактировать карточку' : 'Новая карточка'"
-            size="lg"
-        />
-        <form
-            ref="cardForm"
-            class="cardForm"
-            @submit.prevent="handleSubmit"
+    <div
+        class="modal-backdrop"
+        :class="{ visible: isBackdropVisible }"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="isTypeUpdate ? 'Редактировать карточку' : 'Новая карточка'"
+        @click.self="handleClose"
+    >
+        <div
+            ref="dialogRef"
+            class="dialog-box"
+            :class="{ shake: isShaking }"
         >
-            <CustomInput
-                id="cardName"
-                v-model="formData.name"
-                type="text"
-                placeholder="Название (например: А.С. Пушкин - Зимнее утро)"
-                :disabled="cardStore.isSubmitting"
-                required
-            />
-            <CustomInput
-                id="cardText"
-                v-model="formData.text"
-                is-textarea
-                type="text"
-                placeholder="Текст для запоминания..."
-                :disabled="cardStore.isSubmitting"
-                required
-            />
-        </form>
-        <div class="buttonsContainer">
-            <CustomButton
-                class="button"
-                :disabled="cardStore.isSubmitting"
-                :text="isTypeUpdate ? 'Сохранить' : 'Создать'"
-                :when-click="submitForm"
-            />
-            <CustomButton
-                class="button cancel"
-                text="Отмена"
-                theme="transparent"
-                :shadow="false"
-                :disabled="cardStore.isSubmitting"
-                :when-click="handleClose"
-            />
+            <div class="dialog-head">
+                <h2>{{ isTypeUpdate ? 'Редактировать карточку' : 'Новая карточка' }}</h2>
+                <button
+                    type="button"
+                    class="btn-outline close-btn"
+                    aria-label="Закрыть окно"
+                    @click="handleClose"
+                >
+                    ✕
+                </button>
+            </div>
+
+            <form
+                novalidate
+                @submit.prevent="handleSubmit"
+            >
+                <div
+                    class="f-row"
+                    :class="{ 'has-error': nameError }"
+                >
+                    <label for="cardName">НАЗВАНИЕ КАРТОЧКИ</label>
+                    <SpringyInput
+                        id="cardName"
+                        ref="nameInputRef"
+                        v-model="formData.name"
+                        type="text"
+                        placeholder="Например: А.С. Пушкин — Зимнее утро"
+                        :disabled="cardStore.isSubmitting"
+                        @input="nameError = false"
+                    />
+                    <div
+                        v-if="nameError"
+                        class="field-err"
+                        role="alert"
+                    >
+                        Укажите заголовок карточки
+                    </div>
+                </div>
+
+                <div
+                    class="f-row"
+                    :class="{ 'has-error': textError }"
+                >
+                    <label for="cardText">ТЕКСТ ДЛЯ ЗАПОМИНАНИЯ</label>
+                    <SpringyInput
+                        id="cardText"
+                        v-model="formData.text"
+                        multiline
+                        placeholder="Текст, формула или определение…"
+                        :disabled="cardStore.isSubmitting"
+                        @input="textError = false"
+                    />
+                    <div
+                        v-if="textError"
+                        class="field-err"
+                        role="alert"
+                    >
+                        Добавьте текст, который нужно запомнить
+                    </div>
+                </div>
+
+                <div class="dialog-actions">
+                    <button
+                        type="submit"
+                        class="btn-block"
+                        :disabled="cardStore.isSubmitting"
+                    >
+                        {{ isTypeUpdate ? 'Сохранить' : 'Создать' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="btn-outline"
+                        :disabled="cardStore.isSubmitting"
+                        @click="handleClose"
+                    >
+                        Отмена
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </template>
 
 <style scoped lang="scss">
-    .modal {
-        display: flex;
-        flex-direction: column;
-        gap: var(--gap-4);
-
-        width: 100%;
-        background-color: var(--bg-white);
-        padding: var(--padding-6);
-        border-radius: var(--radius-3xl);
-        box-shadow: var(--shadow-lg);
-
-        .cardForm {
-            display: flex;
-            flex-direction: column;
-            gap: var(--gap-3);
-        }
-
-        .buttonsContainer {
-            display: flex;
-            gap: var(--gap-3);
-            flex-wrap: wrap;
-
-            .button {
-                border-radius: var(--radius-3xl);
-                padding: var(--padding-3) var(--padding-5);
-            }
-
-            .cancel {
-                border: 2px var(--border-purple-200) solid;
-            }
-        }
+    .close-btn {
+        padding: 6px 11px;
     }
 </style>

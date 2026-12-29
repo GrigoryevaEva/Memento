@@ -45,7 +45,20 @@ export interface SectionDTO {
     id: string;
     name: string;
     color: string;
+    is_hidden_from_review?: boolean;
     cards?: CardDTO[];
+}
+
+export interface CreateSectionDTO {
+    name: string;
+    color: string;
+    is_hidden_from_review?: boolean;
+}
+
+export interface UpdateSectionDTO {
+    name?: string;
+    color?: string;
+    is_hidden_from_review?: boolean;
 }
 
 export interface CreateCardDTO {

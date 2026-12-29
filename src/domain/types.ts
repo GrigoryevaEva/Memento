@@ -21,16 +21,19 @@ export interface Section {
     id: string;
     name: string;
     color: SectionColor;
+    isHiddenFromReview?: boolean;
 }
 
 export interface CreateSectionPayload {
     name: string;
     color: SectionColor;
+    isHiddenFromReview?: boolean;
 }
 
 export interface UpdateSectionPayload {
     name?: string;
     color?: SectionColor;
+    isHiddenFromReview?: boolean;
 }
 
 export interface RepeatInfo {

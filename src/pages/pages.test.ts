@@ -6,6 +6,8 @@ import { createMemoryHistory } from 'vue-router';
 
 import { createAppRouter } from '@/app/routing/router';
 
+import CommandPalette from '@/shared/ui/components/CommandPalette.vue';
+
 import { AuthApi, CardApi, SectionApi } from '@/api';
 import type { Card, Section } from '@/domain';
 import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
@@ -83,10 +85,10 @@ describe('Page components', () => {
         cardStore.setCards([dueCard1]);
 
         const wrapper = mount(SectionsPage, {
-            global: { plugins: [pinia, router] },
+            global: { plugins: [pinia, router], stubs: { Teleport: true } },
         });
 
-        expect(wrapper.text()).toContain('Время повторить!');
+        expect(wrapper.text()).toContain('Время повторить 1 карточку');
         expect(wrapper.text()).toContain('Новые: 1');
 
         cardStore.setCards([dueCard1, dueCard2]);
@@ -140,6 +142,75 @@ describe('Page components', () => {
         expect(wrapper.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('1');
     });
 
+    it('Repetition page advances cleanly on forget without desyncing card UI', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        useAuthStore().isInitialized = true;
+
+        useSectionStore().setSections([demoSection]);
+        useCardStore().setCards([dueCard2, dueCard1]);
+
+        const wrapper = mount(RepetitionPage, {
+            global: { plugins: [pinia, router] },
+        });
+
+        expect(wrapper.text()).toContain('Book');
+        // Reveal answer
+        await wrapper.find('.rep-actions .btn-outline').trigger('click');
+        expect(wrapper.text()).toContain('Книга');
+
+        vi.spyOn(CardApi, 'updateCard').mockResolvedValueOnce({
+            ...dueCard2,
+            forgetCount: 1,
+            repeatInfo: { level: 1, nextRepeat: Date.now() + 1_200_000 },
+        });
+
+        // Click "✕ Нужно повторить"
+        await wrapper.find('.forget-btn').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Hello');
+        expect(wrapper.text()).not.toContain('Книга');
+        expect(wrapper.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('1');
+    });
+
+    it('CommandPalette supports keyboard navigation with ArrowDown and Enter', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        useAuthStore().isInitialized = true;
+        useAuthStore().user = {
+            id: 'u1',
+            email: 'test@example.com',
+            createdAt: 1_750_000_000_000,
+        };
+        await router.push('/');
+        await router.isReady();
+
+        useSectionStore().setSections([
+            demoSection,
+            { id: 's2', name: 'Algorithms', color: 'green' },
+        ]);
+        useCardStore().setCards([dueCard1]);
+
+        const wrapper = mount(CommandPalette, {
+            global: { plugins: [pinia, router], stubs: { Teleport: true } },
+        });
+
+        await wrapper.vm.open();
+        await flushPromises();
+
+        // Initially first section (English) is active; press ArrowDown -> Algorithms (index 1)
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        await flushPromises();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await flushPromises();
+
+        expect(router.currentRoute.value.path).toBe('/sections/s2/cards');
+        wrapper.unmount();
+    });
+
     it('Plan page renders planned cards with Russian relative time and weekday', () => {
         const pinia = createPinia();
         setActivePinia(pinia);
@@ -162,5 +233,49 @@ describe('Page components', () => {
         expect(wrapper.text()).toContain('Book');
         expect(wrapper.text()).not.toContain('Hello');
         expect(wrapper.text()).toContain('через');
+        expect(wrapper.text()).toContain('КАЛЕНДАРЬ ПОВТОРЕНИЙ');
+    });
+
+    it('Repetition page supports skipping cards, hiding new cards toggle, and capping progress segments at 20', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        useAuthStore().isInitialized = true;
+
+        useSectionStore().setSections([demoSection]);
+        const manyCards: Card[] = Array.from({ length: 25 }, (_, i) => ({
+            id: `c-many-${i}`,
+            sectionId: 's1',
+            name: i === 0 ? 'NewCardZero' : `Card-${i}`,
+            text: `Text-${i}`,
+            createdAt: 1_750_000_000_000 + i,
+            forgetCount: 0,
+            repeatInfo:
+                i === 0 ? { level: 0, nextRepeat: 0 } : { level: 1, nextRepeat: 1_700_000_000_000 },
+        }));
+        useCardStore().setCards(manyCards);
+
+        const updateSpy = vi.spyOn(CardApi, 'updateCard');
+
+        const wrapper = mount(RepetitionPage, {
+            global: { plugins: [pinia, router] },
+        });
+
+        // Progress bar caps visible segments at 20 even with 25 due cards
+        expect(wrapper.findAll('.bp')).toHaveLength(20);
+        expect(wrapper.text()).toContain('NewCardZero');
+
+        // Toggle "Скрыть новые карточки" hides level-0 card immediately
+        const toggleCheckbox = wrapper.find('.hide-new-toggle input[type="checkbox"]');
+        await toggleCheckbox.setValue(true);
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('NewCardZero');
+        expect(wrapper.text()).toContain('Card-1');
+
+        // Skip Card-1 without calling API
+        await wrapper.find('.skip-btn').trigger('click');
+        await flushPromises();
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Card-2');
     });
 });

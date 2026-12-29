@@ -4,12 +4,8 @@
 
     import { HOME_PATH } from '@/app/routing/constants';
 
-    import IconSprite from '@/shared/ui/assets/icons/IconSprite.vue';
-    import CustomButton from '@/shared/ui/components/CustomButton.vue';
-    import CustomText from '@/shared/ui/components/CustomText.vue';
-
-    import { useBreakpoints, useModalController } from '@/composables';
-    import { type Card, SECTION_COLORS } from '@/domain';
+    import { useModalController } from '@/composables';
+    import type { Card } from '@/domain';
     import { useCardStore, useSectionStore } from '@/stores';
 
     import CardItem from './components/Card.vue';
@@ -21,33 +17,29 @@
     const sectionStore = useSectionStore();
     const cardStore = useCardStore();
 
-    const { isMobileAndTablet } = useBreakpoints();
-
     const sectionId = computed(() => String(route.params.id ?? ''));
     const section = computed(() => sectionStore.getSectionById(sectionId.value));
     const sectionCards = computed(() => cardStore.getCardsBySection(sectionId.value));
+    const openCardId = computed(() =>
+        typeof route.query.openCard === 'string' ? route.query.openCard : null
+    );
 
-    const { isOpen: isOpenModal, open, close, toggle } = useModalController();
+    const { isOpen: isOpenModal, triggerEl, open, close } = useModalController();
     const typeModal = ref<'create' | 'update'>('create');
     const curUpdateCard = ref<Card | null>(null);
 
     const handleGoBack = () => router.push(HOME_PATH);
 
-    const handleToggleCreateModal = () => {
-        if (isOpenModal.value && typeModal.value === 'update') {
-            typeModal.value = 'create';
-            curUpdateCard.value = null;
-            return;
-        }
+    const handleOpenCreateModal = (e?: MouseEvent) => {
         typeModal.value = 'create';
         curUpdateCard.value = null;
-        toggle();
+        open(e ?? null);
     };
 
-    const handleOpenUpdateModal = (card: Card) => {
+    const handleOpenUpdateModal = (card: Card, trigger?: HTMLElement | null) => {
         typeModal.value = 'update';
         curUpdateCard.value = card;
-        open();
+        open(trigger ?? null);
     };
 
     const handleCloseModal = () => {
@@ -57,175 +49,152 @@
 </script>
 
 <template>
-    <div class="cardsPage">
-        <div class="cardsHeader">
-            <div class="cardsHeaderLeft">
-                <CustomButton
-                    theme="transparent"
-                    :shadow="false"
-                    icon="arrowLeft"
-                    aria-label="Вернуться к разделам"
-                    :when-click="handleGoBack"
-                />
-                <div class="sectionInfo">
-                    <div
-                        class="sectionIconContainer"
-                        :class="`${section?.color ?? SECTION_COLORS[0]}BcgColor`"
-                    >
-                        <IconSprite
-                            name="folderOpen"
-                            class="sectionIcon"
-                        />
-                    </div>
-                    <CustomText
-                        class="name"
-                        :text="section?.name ?? ''"
-                        :type="isMobileAndTablet ? 'text' : 'header'"
-                        size="xl"
-                    />
-                </div>
+    <div class="cards-page">
+        <div class="sec-bar">
+            <div class="sec-bar-left">
+                <button
+                    type="button"
+                    class="btn-outline back-btn"
+                    @click="handleGoBack"
+                >
+                    ← К разделам
+                </button>
+                <h1>{{ section?.name ?? 'Раздел' }}</h1>
             </div>
-            <CustomButton
-                icon="plus"
-                :text="isMobileAndTablet ? '' : 'Новая карточка'"
-                aria-label="Новая карточка"
-                :when-click="handleToggleCreateModal"
-            />
+
+            <button
+                type="button"
+                class="btn-block new-card-btn"
+                @click="handleOpenCreateModal"
+            >
+                + Новая карточка
+            </button>
         </div>
 
-        <Modal
-            v-if="isOpenModal"
-            :section-id="sectionId"
-            :type="typeModal"
-            :card="curUpdateCard"
-            :when-close="handleCloseModal"
-        />
-
         <div
-            v-if="!sectionCards.length && !isOpenModal"
-            class="emptyContainer"
+            v-if="!sectionCards.length"
+            class="empty-page-wrap"
         >
-            <IconSprite
-                name="fileText"
-                class="icon"
-            />
-            <CustomText
-                class="emptyText"
-                text="Создайте свою первую карточку"
-                size="lg"
-            />
-            <CustomButton
-                icon="plus"
-                class="createButton"
-                aria-label="Создать первую карточку"
-                size="200"
-                :when-click="handleToggleCreateModal"
-            />
+            <div class="empty-box">
+                <h2>В этом разделе пока нет карточек</h2>
+                <p>
+                    Добавьте первую карточку с конспектом, формулой или определением для повторения.
+                </p>
+                <button
+                    type="button"
+                    class="btn-block"
+                    @click="handleOpenCreateModal"
+                >
+                    + Создать первую карточку
+                </button>
+            </div>
         </div>
 
         <div
-            v-else-if="sectionCards.length"
-            class="cardsTile"
+            v-else
+            class="cards-col"
         >
             <CardItem
                 v-for="card in sectionCards"
                 :key="card.id"
                 :card="card"
+                :initial-expanded="openCardId === card.id"
                 :when-get-update-card="handleOpenUpdateModal"
             />
         </div>
+
+        <Teleport to="body">
+            <Modal
+                v-if="isOpenModal"
+                :section-id="sectionId"
+                :type="typeModal"
+                :card="curUpdateCard"
+                :trigger-el="triggerEl"
+                :when-close="handleCloseModal"
+            />
+        </Teleport>
     </div>
 </template>
 
 <style scoped lang="scss">
-    .cardsPage {
-        display: flex;
-        flex-direction: column;
-        gap: var(--gap-6);
-        flex: 1;
+    .cards-page {
         width: 100%;
     }
 
-    .cardsHeader {
+    .sec-bar {
         display: flex;
-        align-items: center;
+        flex-wrap: wrap;
+        align-items: flex-end;
         justify-content: space-between;
-        gap: var(--gap-4);
-        width: 100%;
+        gap: 12px;
+        margin-bottom: 20px;
 
-        &Left {
-            display: flex;
-            align-items: center;
-            gap: var(--gap-3);
-            min-width: 0;
-            flex: 1;
-        }
-
-        .sectionInfo {
-            display: flex;
-            align-items: center;
-            gap: var(--gap-3);
-            min-width: 0;
-            flex: 1;
-
-            .sectionIconContainer {
-                padding: var(--padding-3);
-                width: fit-content;
-                flex-shrink: 0;
-                border-radius: var(--radius-2xl);
-
-                .sectionIcon {
-                    width: 1.75rem;
-                    height: 1.75rem;
-                    color: var(--text-purple-700);
-                }
-            }
-
-            .name {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
+        h1 {
+            font-family: var(--display);
+            font-size: clamp(1.38rem, 2.5vw, 2rem);
+            font-weight: 900;
+            text-transform: uppercase;
+            word-break: break-word;
         }
     }
 
-    .emptyContainer {
+    .sec-bar-left {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .new-card-btn {
+        margin-left: auto;
+        white-space: nowrap;
+    }
+
+    .cards-col {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .empty-box {
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
-        gap: var(--gap-6);
-        flex: 1;
-        min-height: 18rem;
+        gap: 14px;
+        width: min(560px, 100%);
+        padding: 44px 24px;
+        text-align: center;
+        background: var(--surface);
+        border: 2.5px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: 5px 5px 0 var(--shadow);
 
-        .icon {
-            width: 4rem;
-            height: 4rem;
-            color: var(--bg-purple-300);
+        h2 {
+            font-family: var(--display);
+            font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+            font-weight: 700;
         }
 
-        .emptyText {
-            text-align: center;
-        }
-
-        .createButton {
-            border-radius: var(--radius-full);
-            height: 4rem;
-            width: 4rem;
+        p {
+            max-width: 440px;
+            color: var(--muted);
+            font-size: 0.94rem;
         }
     }
 
-    .cardsTile {
-        display: flex;
-        flex-direction: column;
-        gap: var(--gap-4);
-        width: 100%;
-    }
+    @media (max-width: 768px) {
+        .cards-page {
+            padding-top: 14px;
+        }
 
-    $colors: 'purple', 'pink', 'blue', 'green', 'yellow', 'orange';
-    @each $color in $colors {
-        .#{$color}BcgColor {
-            background-color: var(--bg-#{$color}-200);
+        .sec-bar {
+            align-items: flex-start;
+        }
+
+        .new-card-btn {
+            align-self: flex-end;
+            margin-left: auto;
         }
     }
 </style>

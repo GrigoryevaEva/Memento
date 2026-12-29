@@ -1,234 +1,735 @@
 <script setup lang="ts">
-    import { onMounted } from 'vue';
+    import { onBeforeUnmount, onMounted, provide, ref } from 'vue';
     import { useRouter } from 'vue-router';
 
-    import CustomButton from '@/shared/ui/components/CustomButton.vue';
-    import CustomText from '@/shared/ui/components/CustomText.vue';
-    import LogoContainer from '@/shared/ui/components/LogoContainer.vue';
+    import CommandPalette from '@/shared/ui/components/CommandPalette.vue';
     import ToastContainer from '@/shared/ui/components/ToastContainer.vue';
 
-    import { useBreakpoints } from '@/composables';
+    import { useTheme } from '@/composables';
     import { useAuthStore } from '@/stores';
 
     import { AUTH_PATH, HOME_PATH } from './routing/constants';
     import Navigation from './routing/Navigation.vue';
 
-    const { isMobileAndTablet } = useBreakpoints();
     const router = useRouter();
     const authStore = useAuthStore();
+    const { isDark, initTheme, toggleTheme } = useTheme();
+
+    const commandPaletteRef = ref<InstanceType<typeof CommandPalette> | null>(null);
+    const giantCurveRef = ref<SVGSVGElement | null>(null);
+    const guestInfoTriggerSeq = ref(0);
+    const guestInfoTriggerEl = ref<HTMLElement | null>(null);
+
+    provide('guestInfoControl', {
+        triggerSeq: guestInfoTriggerSeq,
+        triggerEl: guestInfoTriggerEl,
+    });
+
+    const handleOpenGuestInfo = (e: MouseEvent) => {
+        guestInfoTriggerEl.value = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+        guestInfoTriggerSeq.value += 1;
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+        const el = giantCurveRef.value;
+        if (!el) return;
+        const nx = (e.clientX / window.innerWidth - 0.5) * 16;
+        const ny = (e.clientY / window.innerHeight - 0.5) * 12;
+        el.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
+    };
 
     onMounted(() => {
+        initTheme();
         authStore.bindUnauthorizedHandler(() => {
             if (router.currentRoute.value.path !== AUTH_PATH) {
-                router.push(AUTH_PATH);
+                void router.push(AUTH_PATH);
             }
         });
+
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!prefersReducedMotion) {
+            window.addEventListener('mousemove', handleMouseMove, { passive: true });
+        }
     });
+
+    onBeforeUnmount(() => {
+        window.removeEventListener('mousemove', handleMouseMove);
+    });
+
+    const handleLogoClick = () => {
+        if (authStore.isAuthenticated) {
+            void router.push(HOME_PATH);
+        }
+    };
 
     const handleLogout = async () => {
         await authStore.logout();
         await router.push(AUTH_PATH);
     };
+
+    const handleOpenSearch = (e: MouseEvent) => {
+        const trigger = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+        void commandPaletteRef.value?.open(trigger);
+    };
 </script>
 
 <template>
-    <div class="appShell">
-        <header
+    <div
+        class="app-root"
+        :class="{ 'guest-mode': !authStore.isAuthenticated }"
+    >
+        <div
+            id="themeWave"
+            class="theme-wave"
+            aria-hidden="true"
+        />
+
+        <svg
+            ref="giantCurveRef"
+            class="giant-curve"
+            viewBox="0 0 900 500"
+            fill="none"
+            aria-hidden="true"
+        >
+            <path
+                d="M-20 40 C 140 280, 220 350, 320 365 L 320 75 C 480 210, 610 250, 740 265 L 740 90 C 820 140, 880 165, 960 175"
+                stroke="var(--curve-bg-stroke)"
+                stroke-width="44"
+                stroke-linecap="square"
+            />
+        </svg>
+
+        <div class="shell">
+            <header class="brand-masthead">
+                <div class="brand-left">
+                    <button
+                        type="button"
+                        class="wordmark"
+                        :class="{ clickable: authStore.isAuthenticated }"
+                        @click="handleLogoClick"
+                    >
+                        MEMENTO<span>.</span>
+                    </button>
+                    <div
+                        v-if="authStore.isAuthenticated"
+                        class="issue-tag"
+                    >
+                        КРИВАЯ ЭББИНГАУЗА
+                    </div>
+                </div>
+
+                <div class="brand-right">
+                    <button
+                        v-if="!authStore.isAuthenticated"
+                        id="mobileInfoTrigger"
+                        type="button"
+                        class="mobile-info-icon-btn"
+                        title="О сервисе Memento"
+                        aria-label="О сервисе Memento"
+                        @click="handleOpenGuestInfo"
+                    >
+                        <svg
+                            width="17"
+                            height="17"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.4"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle
+                                cx="12"
+                                cy="12"
+                                r="10"
+                            />
+                            <line
+                                x1="12"
+                                y1="16"
+                                x2="12"
+                                y2="12"
+                            />
+                            <line
+                                x1="12"
+                                y1="8"
+                                x2="12.01"
+                                y2="8"
+                            />
+                        </svg>
+                    </button>
+
+                    <button
+                        v-if="authStore.isAuthenticated"
+                        id="mobileSearchTrigger"
+                        type="button"
+                        class="mobile-search-btn"
+                        aria-label="Поиск"
+                        @click="handleOpenSearch"
+                    >
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.6"
+                            aria-hidden="true"
+                        >
+                            <circle
+                                cx="11"
+                                cy="11"
+                                r="7"
+                            />
+                            <path d="m20 20-3.5-3.5" />
+                        </svg>
+                        <span>Поиск</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="theme-toggle"
+                        title="Переключить светлую / тёмную тему"
+                        aria-label="Смена темы"
+                        @click="toggleTheme"
+                    >
+                        <span
+                            class="theme-thumb"
+                            :class="{ dark: isDark }"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.4"
+                                stroke-linecap="round"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    v-if="isDark"
+                                    d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+                                />
+                                <template v-else>
+                                    <circle
+                                        cx="12"
+                                        cy="12"
+                                        r="4"
+                                    />
+                                    <path
+                                        d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+                                    />
+                                </template>
+                            </svg>
+                        </span>
+                    </button>
+                </div>
+            </header>
+
+            <div
+                v-if="authStore.isAuthenticated"
+                class="sticky-nav-wrap"
+            >
+                <Navigation />
+
+                <div class="nav-right-cluster">
+                    <button
+                        id="searchTrigger"
+                        type="button"
+                        class="search-trigger"
+                        title="Быстрый поиск (Ctrl+K)"
+                        @click="handleOpenSearch"
+                    >
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.6"
+                            aria-hidden="true"
+                        >
+                            <circle
+                                cx="11"
+                                cy="11"
+                                r="7"
+                            />
+                            <path d="m20 20-3.5-3.5" />
+                        </svg>
+                        <span>Поиск</span>
+                        <span class="kbd-chip">⌘K</span>
+                    </button>
+
+                    <div
+                        class="user-pill"
+                        title="Профиль и выход"
+                    >
+                        <span
+                            v-if="authStore.email"
+                            class="user-email"
+                        >
+                            {{ authStore.email }}
+                        </span>
+                        <button
+                            type="button"
+                            class="logout-icon-btn"
+                            title="Выйти из аккаунта"
+                            aria-label="Выйти из аккаунта"
+                            @click="handleLogout"
+                        >
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.4"
+                                stroke-linecap="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                                <polyline points="16 17 21 12 16 7" />
+                                <line
+                                    x1="21"
+                                    y1="12"
+                                    x2="9"
+                                    y2="12"
+                                />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <main class="views-stage">
+                <div
+                    v-if="!authStore.isInitialized"
+                    class="bootstrap-loader"
+                >
+                    <div class="loader-wordmark">MEMENTO<span>.</span></div>
+                    <div class="loader-sub">Загрузка данных…</div>
+                </div>
+
+                <RouterView
+                    v-else
+                    v-slot="{ Component }"
+                >
+                    <Transition
+                        name="page-fade"
+                        mode="out-in"
+                    >
+                        <component :is="Component" />
+                    </Transition>
+                </RouterView>
+            </main>
+        </div>
+
+        <Navigation
             v-if="authStore.isAuthenticated"
-            class="appHeader"
-            :class="{ headerMobile: isMobileAndTablet }"
-        >
-            <RouterLink
-                :to="HOME_PATH"
-                class="logoLink"
-            >
-                <LogoContainer />
-            </RouterLink>
+            mobile
+            :on-logout="handleLogout"
+        />
 
-            <Navigation v-if="!isMobileAndTablet" />
-
-            <div class="user">
-                <CustomText
-                    v-if="authStore.email"
-                    class="userName"
-                    :text="authStore.email"
-                    size="sm"
-                />
-                <CustomButton
-                    icon="logout"
-                    theme="transparent"
-                    aria-label="Выйти из аккаунта"
-                    :shadow="false"
-                    :when-click="handleLogout"
-                />
-            </div>
-        </header>
-
-        <main
-            class="appMain"
-            :class="{
-                mainWithHeader: authStore.isAuthenticated,
-                mainMobile: isMobileAndTablet,
-                mainWithFooter: isMobileAndTablet && authStore.isAuthenticated,
-            }"
-        >
-            <div
-                v-if="!authStore.isInitialized"
-                class="bootstrapLoader"
-            >
-                <LogoContainer size="200" />
-                <CustomText
-                    class="loaderText"
-                    text="Загрузка..."
-                    size="sm"
-                />
-            </div>
-            <div
-                v-else
-                class="pageContainer"
-            >
-                <RouterView />
-            </div>
-        </main>
-
-        <footer
-            v-if="isMobileAndTablet && authStore.isAuthenticated"
-            class="appFooter"
-        >
-            <Navigation />
-        </footer>
+        <CommandPalette
+            v-if="authStore.isAuthenticated"
+            ref="commandPaletteRef"
+        />
 
         <ToastContainer />
     </div>
 </template>
 
 <style scoped lang="scss">
-    .appShell {
-        display: flex;
-        flex-direction: column;
-        min-height: 100dvh;
+    .app-root {
+        position: relative;
         width: 100%;
+        min-height: 100dvh;
+        padding-bottom: 108px;
     }
 
-    .appHeader {
+    .theme-wave {
         position: fixed;
-        top: 0;
-        right: 0;
-        left: 0;
-        z-index: 100;
+        inset: 0;
+        z-index: 9999;
+        opacity: 0;
+        pointer-events: none;
+        clip-path: circle(0 at 50% 50%);
+    }
 
+    .giant-curve {
+        position: fixed;
+        top: -30px;
+        right: -110px;
+        z-index: 0;
+        width: min(940px, 86vw);
+        height: 520px;
+        opacity: var(--curve-bg-opacity);
+        transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: none;
+        will-change: transform;
+    }
+
+    .shell {
+        position: relative;
+        z-index: 2;
+        max-width: 1300px;
+        margin: 0 auto;
+        padding: 18px 24px 0;
+    }
+
+    .brand-masthead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 16px;
+    }
+
+    .guest-mode .brand-masthead {
+        padding-bottom: 10px;
+    }
+
+    .brand-left {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 14px;
+    }
+
+    .wordmark {
+        color: var(--ink);
+        font-family: var(--display);
+        font-size: clamp(2.1rem, 6.2vw, 4.9rem);
+        font-weight: 900;
+        line-height: 0.86;
+        letter-spacing: -0.04em;
+        user-select: none;
+        cursor: default;
+
+        &.clickable {
+            cursor: pointer;
+        }
+
+        span {
+            color: var(--accent-2);
+        }
+    }
+
+    .brand-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .issue-tag {
+        padding: 5px 11px;
+        color: var(--on-accent-3);
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        background: var(--accent-3);
+        border: 2px solid var(--border);
+        border-radius: 6px;
+        transform: rotate(1.2deg);
+    }
+
+    .theme-toggle {
+        position: relative;
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        width: 62px;
+        height: 36px;
+        padding: 3px;
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        cursor: pointer;
+    }
+
+    .theme-thumb {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        background: var(--accent-3);
+        border: 2px solid var(--border);
+        border-radius: 50%;
+        transition:
+            transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1),
+            background-color 0.25s ease;
+        transform: translateX(0);
+
+        svg {
+            width: 14px;
+            height: 14px;
+            color: var(--border);
+            transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    }
+
+    .theme-thumb.dark {
+        background: var(--accent-2);
+        transform: translateX(26px);
+
+        svg {
+            color: #0e0f12;
+            transform: rotate(-28deg);
+        }
+    }
+
+    .sticky-nav-wrap {
+        position: sticky;
+        top: 12px;
+        z-index: 80;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: var(--gap-4);
-
-        height: 4rem;
-        width: 100%;
-        padding: 0 2rem;
-
-        background-color: var(--bg-white);
-        box-shadow: var(--shadow-sm);
-
-        .logoLink {
-            display: flex;
-            align-items: center;
-            flex-shrink: 0;
-        }
-
-        .user {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: var(--gap-2);
-
-            min-width: 0;
-            color: var(--text-purple-700);
-
-            &Name {
-                color: var(--text-purple-700);
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                max-width: 16rem;
-            }
-        }
+        gap: 12px;
+        margin-bottom: 26px;
+        padding: 8px 10px;
+        background: var(--surface-glass);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+        box-shadow: 5px 5px 0 var(--shadow);
+        transition: box-shadow 0.2s ease;
+        backdrop-filter: blur(14px);
     }
 
-    .headerMobile {
-        padding: 0 1rem;
-
-        .userName {
-            max-width: 9rem;
-        }
-    }
-
-    .appMain {
+    .nav-right-cluster {
         display: flex;
-        flex-direction: column;
-        flex: 1;
-        width: 100%;
-        min-height: 100dvh;
-        padding: 2rem 2.5rem;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
     }
 
-    .mainWithHeader {
-        padding-top: 5.5rem;
-    }
+    .search-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 13px;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 0.73rem;
+        font-weight: 700;
+        background: var(--canvas);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+        transition:
+            transform 0.16s ease,
+            opacity 0.18s ease,
+            box-shadow 0.16s ease;
+        cursor: pointer;
 
-    .mainMobile {
-        padding: 1.25rem 1rem;
+        &:hover {
+            box-shadow: 2px 2px 0 var(--shadow);
+            transform: translateY(-1px);
+        }
 
-        &.mainWithHeader {
-            padding-top: 5rem;
+        &.morphed-out {
+            opacity: 0;
+            pointer-events: none;
         }
     }
 
-    .mainWithFooter {
-        padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    .kbd-chip {
+        padding: 1px 5px;
+        font-size: 0.64rem;
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 5px;
     }
 
-    .pageContainer {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        gap: var(--gap-6);
+    .user-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 240px;
+        padding: 4px 4px 4px 12px;
+        background: var(--canvas);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+    }
 
+    .user-email {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.69rem;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .logout-icon-btn {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 28px;
+        height: 28px;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 50%;
+        transition:
+            background-color 0.15s ease,
+            color 0.15s ease;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--on-accent-2);
+            background: var(--accent-2);
+        }
+    }
+
+    .mobile-info-icon-btn {
+        display: none;
+        place-items: center;
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        color: var(--ink);
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 50%;
+        box-shadow: 3px 3px 0 var(--shadow);
+        transition:
+            transform 0.14s ease,
+            background-color 0.15s ease,
+            opacity 0.18s ease;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--accent-3);
+            color: var(--on-accent-3);
+        }
+
+        &.morphed-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
+    .mobile-search-btn {
+        display: none;
+        align-items: center;
+        flex-shrink: 0;
+        gap: 6px;
+        height: 36px;
+        padding: 0 12px;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        cursor: pointer;
+
+        &.morphed-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
+    .views-stage {
+        position: relative;
         width: 100%;
-        max-width: 72rem;
-        margin: 0 auto;
     }
 
-    .bootstrapLoader {
+    .bootstrap-loader {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: var(--gap-4);
-        flex: 1;
+        gap: 14px;
+        min-height: 45vh;
+    }
 
-        :deep(.logoContainer) {
-            flex: 0;
-        }
+    .loader-wordmark {
+        font-family: var(--display);
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        font-weight: 900;
+        letter-spacing: -0.04em;
 
-        .loaderText {
-            color: var(--text-purple-600);
+        span {
+            color: var(--accent-2);
         }
     }
 
-    .appFooter {
-        position: fixed;
-        right: 0;
-        left: 0;
-        bottom: 0;
-        z-index: 100;
+    .loader-sub {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
 
-        display: flex;
-        align-items: center;
+    @media (max-width: 960px) {
+        .user-email {
+            display: none;
+        }
 
-        min-height: 4rem;
-        padding: 0.25rem var(--padding-2) calc(0.25rem + env(safe-area-inset-bottom, 0px));
+        .user-pill {
+            padding: 3px;
+        }
 
-        background-color: var(--bg-white);
-        box-shadow: 0 -2px 8px rgb(0 0 0 / 6%);
+        .mobile-info-icon-btn {
+            display: grid;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .shell {
+            padding: 0 16px 0;
+        }
+
+        .sticky-nav-wrap {
+            display: none;
+        }
+
+        .mobile-info-icon-btn {
+            display: grid;
+        }
+
+        .mobile-search-btn {
+            display: inline-flex;
+        }
+
+        .brand-masthead {
+            position: sticky;
+            top: 0;
+            z-index: 90;
+            flex-wrap: nowrap;
+            gap: 10px;
+            margin: 0 -16px;
+            padding: 12px 16px;
+            background: var(--surface-glass);
+            border-bottom: 2px solid var(--border);
+            backdrop-filter: blur(14px);
+        }
+
+        .guest-mode .brand-masthead {
+            padding-bottom: 12px;
+        }
+
+        .brand-right {
+            flex-shrink: 0;
+            gap: 8px;
+        }
+
+        .wordmark {
+            font-size: clamp(1.38rem, 5.8vw, 2.2rem);
+        }
+
+        .issue-tag {
+            display: none;
+        }
     }
 </style>

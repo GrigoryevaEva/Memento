@@ -1,0 +1,512 @@
+<script setup lang="ts">
+    import { computed } from 'vue';
+
+    import type { Card } from '@/domain';
+    import { useCardStore } from '@/stores';
+
+    interface Props {
+        cards: Card[];
+        selectedDateKey?: string | null;
+    }
+
+    const props = withDefaults(defineProps<Props>(), {
+        selectedDateKey: null,
+    });
+
+    const emit = defineEmits<{
+        selectDate: [dateKey: string | null];
+    }>();
+
+    const cardStore = useCardStore();
+
+    const MONTH_SHORT = [
+        'Янв',
+        'Фев',
+        'Мар',
+        'Апр',
+        'Май',
+        'Июн',
+        'Июл',
+        'Авг',
+        'Сен',
+        'Окт',
+        'Ноя',
+        'Дек',
+    ];
+
+    const toDateKey = (ms: number): string => {
+        const d = new Date(ms);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    };
+
+    const formatReadableDate = (d: Date): string =>
+        d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+
+    const startOfDay = (ms: number): Date => {
+        const d = new Date(ms);
+        d.setHours(0, 0, 0, 0);
+        return d;
+    };
+
+    interface DayCell {
+        key: string;
+        date: Date;
+        label: string;
+        scheduledCount: number;
+        overdueCount: number;
+        totalCount: number;
+        isToday: boolean;
+        levelClass: string;
+    }
+
+    const calendarData = computed(() => {
+        const nowMs = cardStore.nowMs;
+        const today = startOfDay(nowMs);
+        const todayKey = toDateKey(today.getTime());
+
+        // Start 2 full weeks before the Monday of current week, total 16 weeks (112 days)
+        const mondayOffset = (today.getDay() + 6) % 7; // Mon=0 .. Sun=6
+        const currentWeekMonday = new Date(today);
+        currentWeekMonday.setDate(today.getDate() - mondayOffset);
+
+        const startDate = new Date(currentWeekMonday);
+        startDate.setDate(currentWeekMonday.getDate() - 14);
+        const startMs = startDate.getTime();
+
+        const dayMap = new Map<string, { scheduled: number; overdue: number }>();
+        let earlierOverdueCount = 0;
+        let totalOverdue = 0;
+        let totalScheduled = 0;
+
+        for (const card of props.cards) {
+            const status = cardStore.getCardStatus(card);
+            const isOverdue = status === 'overdue';
+            if (isOverdue) {
+                totalOverdue += 1;
+            } else {
+                totalScheduled += 1;
+            }
+
+            const targetMs = card.repeatInfo.nextRepeat;
+            if (targetMs < startMs) {
+                if (isOverdue) {
+                    earlierOverdueCount += 1;
+                }
+                continue;
+            }
+
+            const key = toDateKey(targetMs);
+            const entry = dayMap.get(key) ?? { scheduled: 0, overdue: 0 };
+            if (isOverdue) {
+                entry.overdue += 1;
+            } else {
+                entry.scheduled += 1;
+            }
+            dayMap.set(key, entry);
+        }
+
+        const totalWeeks = 16;
+        const weeks: DayCell[][] = [];
+        const monthHeaders: { label: string; colIndex: number }[] = [];
+        let lastMonth = -1;
+
+        for (let w = 0; w < totalWeeks; w++) {
+            const week: DayCell[] = [];
+            for (let d = 0; d < 7; d++) {
+                const cellDate = new Date(startDate);
+                cellDate.setDate(startDate.getDate() + w * 7 + d);
+                const key = toDateKey(cellDate.getTime());
+                const counts = dayMap.get(key) ?? { scheduled: 0, overdue: 0 };
+                const total = counts.scheduled + counts.overdue;
+
+                if (d === 0 && cellDate.getMonth() !== lastMonth) {
+                    lastMonth = cellDate.getMonth();
+                    monthHeaders.push({ label: MONTH_SHORT[lastMonth]!, colIndex: w });
+                }
+
+                let levelClass = 'lvl-0';
+                if (counts.overdue > 0) {
+                    levelClass = counts.overdue >= 3 ? 'lvl-overdue-hi' : 'lvl-overdue';
+                } else if (counts.scheduled >= 4) {
+                    levelClass = 'lvl-3';
+                } else if (counts.scheduled >= 2) {
+                    levelClass = 'lvl-2';
+                } else if (counts.scheduled === 1) {
+                    levelClass = 'lvl-1';
+                }
+
+                const readable = formatReadableDate(cellDate);
+                let tooltip = `${readable}: нет повторений`;
+                if (counts.overdue > 0 && counts.scheduled > 0) {
+                    tooltip = `${readable}: просрочено ${counts.overdue}, по плану ${counts.scheduled}`;
+                } else if (counts.overdue > 0) {
+                    tooltip = `${readable}: просрочено ${counts.overdue}`;
+                } else if (counts.scheduled > 0) {
+                    tooltip = `${readable}: запланировано ${counts.scheduled}`;
+                }
+
+                week.push({
+                    key,
+                    date: cellDate,
+                    label: tooltip,
+                    scheduledCount: counts.scheduled,
+                    overdueCount: counts.overdue,
+                    totalCount: total,
+                    isToday: key === todayKey,
+                    levelClass,
+                });
+            }
+            weeks.push(week);
+        }
+
+        return {
+            weeks,
+            monthHeaders,
+            earlierOverdueCount,
+            totalOverdue,
+            totalScheduled,
+        };
+    });
+
+    const handleCellClick = (cell: DayCell) => {
+        if (cell.totalCount === 0) return;
+        if (props.selectedDateKey === cell.key) {
+            emit('selectDate', null);
+        } else {
+            emit('selectDate', cell.key);
+        }
+    };
+</script>
+
+<template>
+    <section
+        class="plan-calendar"
+        aria-label="Календарь повторений"
+    >
+        <div class="cal-head">
+            <div class="cal-title-group">
+                <span class="cal-title">КАЛЕНДАРЬ ПОВТОРЕНИЙ</span>
+                <span class="cal-summary">
+                    По плану: {{ calendarData.totalScheduled }} · Просрочено:
+                    {{ calendarData.totalOverdue }}
+                </span>
+            </div>
+
+            <div class="cal-badges">
+                <span
+                    v-if="calendarData.earlierOverdueCount > 0"
+                    class="pill overdue"
+                >
+                    Просрочено ранее: {{ calendarData.earlierOverdueCount }}
+                </span>
+                <button
+                    v-if="selectedDateKey"
+                    type="button"
+                    class="btn-outline clear-filter-btn"
+                    @click="emit('selectDate', null)"
+                >
+                    Сбросить дату ✕
+                </button>
+            </div>
+        </div>
+
+        <div class="cal-scroll">
+            <div class="cal-grid-wrap">
+                <div class="cal-months">
+                    <span class="cal-day-spacer" />
+                    <div class="cal-months-track">
+                        <span
+                            v-for="m in calendarData.monthHeaders"
+                            :key="`${m.label}-${m.colIndex}`"
+                            class="cal-month-label"
+                            :style="{ gridColumnStart: m.colIndex + 1 }"
+                        >
+                            {{ m.label }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="cal-body">
+                    <div
+                        class="cal-weekdays"
+                        aria-hidden="true"
+                    >
+                        <span>Пн</span>
+                        <span />
+                        <span>Ср</span>
+                        <span />
+                        <span>Пт</span>
+                        <span />
+                        <span>Вс</span>
+                    </div>
+
+                    <div class="cal-weeks">
+                        <div
+                            v-for="(week, wIdx) in calendarData.weeks"
+                            :key="wIdx"
+                            class="cal-week-col"
+                        >
+                            <button
+                                v-for="cell in week"
+                                :key="cell.key"
+                                type="button"
+                                class="cal-cell"
+                                :class="[
+                                    cell.levelClass,
+                                    {
+                                        today: cell.isToday,
+                                        selected: selectedDateKey === cell.key,
+                                        interactive: cell.totalCount > 0,
+                                    },
+                                ]"
+                                :title="cell.label"
+                                :aria-label="cell.label"
+                                @click="handleCellClick(cell)"
+                            />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="cal-legend">
+            <span class="legend-label">Меньше</span>
+            <span
+                class="cal-cell lvl-0"
+                aria-hidden="true"
+            />
+            <span
+                class="cal-cell lvl-1"
+                aria-hidden="true"
+            />
+            <span
+                class="cal-cell lvl-2"
+                aria-hidden="true"
+            />
+            <span
+                class="cal-cell lvl-3"
+                aria-hidden="true"
+            />
+            <span class="legend-label">Больше</span>
+            <span class="legend-sep">·</span>
+            <span
+                class="cal-cell lvl-overdue"
+                aria-hidden="true"
+            />
+            <span class="legend-label">Просрочено</span>
+        </div>
+    </section>
+</template>
+
+<style scoped lang="scss">
+    .plan-calendar {
+        margin-bottom: 22px;
+        padding: 18px 20px;
+        background: var(--surface);
+        border: 2.5px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: 5px 5px 0 var(--shadow);
+    }
+
+    .cal-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    .cal-title-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 10px;
+    }
+
+    .cal-title {
+        font-family: var(--display);
+        font-size: 0.86rem;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+    }
+
+    .cal-summary {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+
+    .cal-badges {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .clear-filter-btn {
+        padding: 4px 10px;
+        font-size: 0.68rem;
+    }
+
+    .cal-scroll {
+        width: 100%;
+        overflow-x: auto;
+        padding-bottom: 4px;
+    }
+
+    .cal-grid-wrap {
+        display: inline-flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 100%;
+    }
+
+    .cal-months {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .cal-day-spacer {
+        flex-shrink: 0;
+        width: 22px;
+    }
+
+    .cal-months-track {
+        display: grid;
+        grid-template-columns: repeat(16, minmax(16px, 1fr));
+        gap: 5px;
+        flex: 1;
+    }
+
+    .cal-month-label {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.66rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .cal-body {
+        display: flex;
+        gap: 8px;
+    }
+
+    .cal-weekdays {
+        display: grid;
+        grid-template-rows: repeat(7, 16px);
+        gap: 5px;
+        flex-shrink: 0;
+        width: 22px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.64rem;
+        font-weight: 700;
+        line-height: 16px;
+    }
+
+    .cal-weeks {
+        display: grid;
+        grid-template-columns: repeat(16, minmax(16px, 1fr));
+        gap: 5px;
+        flex: 1;
+    }
+
+    .cal-week-col {
+        display: grid;
+        grid-template-rows: repeat(7, 16px);
+        gap: 5px;
+    }
+
+    .cal-cell {
+        width: 100%;
+        min-width: 14px;
+        height: 16px;
+        padding: 0;
+        background: var(--canvas);
+        border: 1.5px solid var(--border);
+        border-radius: 4px;
+        transition:
+            transform 0.14s ease,
+            box-shadow 0.14s ease;
+        cursor: default;
+
+        &.interactive {
+            cursor: pointer;
+
+            &:hover {
+                z-index: 2;
+                box-shadow: 2px 2px 0 var(--shadow);
+                transform: scale(1.18);
+            }
+        }
+
+        &.lvl-0 {
+            background: var(--canvas);
+            opacity: 0.72;
+        }
+
+        &.lvl-1 {
+            background: color-mix(in srgb, var(--ok) 45%, var(--canvas));
+        }
+
+        &.lvl-2 {
+            background: var(--ok);
+        }
+
+        &.lvl-3 {
+            background: var(--accent-3);
+        }
+
+        &.lvl-overdue {
+            background: color-mix(in srgb, var(--accent-2) 78%, var(--surface));
+        }
+
+        &.lvl-overdue-hi {
+            background: var(--accent-2);
+        }
+
+        &.today {
+            outline: 2px solid var(--ink);
+            outline-offset: 1px;
+        }
+
+        &.selected {
+            box-shadow:
+                0 0 0 2px var(--surface),
+                0 0 0 4px var(--accent-2);
+        }
+    }
+
+    .cal-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1.5px dashed rgb(128 128 128 / 26%);
+
+        .cal-cell {
+            width: 13px;
+            min-width: 13px;
+            height: 13px;
+            pointer-events: none;
+        }
+    }
+
+    .legend-label,
+    .legend-sep {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.67rem;
+        font-weight: 700;
+    }
+</style>

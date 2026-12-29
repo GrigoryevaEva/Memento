@@ -4,10 +4,6 @@
 
     import { CARDS_PATH } from '@/app/routing/constants';
 
-    import IconSprite from '@/shared/ui/assets/icons/IconSprite.vue';
-    import CardContainer from '@/shared/ui/components/CardContainer.vue';
-    import CustomText from '@/shared/ui/components/CustomText.vue';
-
     import { type Card, formatDayMonth, formatRelativeTimeRu, formatWeekDay } from '@/domain';
     import { useCardStore, useSectionStore } from '@/stores';
 
@@ -24,7 +20,12 @@
     const handleTransferToCards = () => router.push(CARDS_PATH(props.card.sectionId));
 
     const status = computed(() => cardStore.getCardStatus(props.card));
-    const containerTheme = computed(() => (status.value === 'scheduled' ? 'main' : status.value));
+    const statusClass = computed(() => {
+        if (status.value === 'overdue') return 'overdue';
+        if (status.value === 'ready') return 'ready';
+        return 'ok';
+    });
+
     const relativeTime = computed(() =>
         formatRelativeTimeRu(props.card.repeatInfo.nextRepeat, cardStore.nowMs)
     );
@@ -36,211 +37,123 @@
 </script>
 
 <template>
-    <CardContainer
-        :hover="false"
-        :theme="containerTheme"
+    <button
+        type="button"
+        class="plan-strip"
+        @click="handleTransferToCards"
     >
-        <div class="planCard">
-            <div class="topContent">
-                <div
-                    class="iconContainer"
-                    :class="containerTheme"
-                >
-                    <IconSprite
-                        name="calendar"
-                        class="icon"
-                    />
-                </div>
-                <div
-                    class="textContainer"
-                    :class="containerTheme"
-                >
-                    <CustomText
-                        class="date"
-                        :text="dayMonth"
-                        size="xl"
-                    />
-                    <CustomText
-                        class="dateInfo"
-                        text="•"
-                        size="sm"
-                    />
-                    <CustomText
-                        class="dateInfo"
-                        :text="weekDay"
-                        size="sm"
-                    />
-                    <template v-if="status === 'overdue'">
-                        <CustomText
-                            class="dateInfo"
-                            text="•"
-                            size="sm"
-                        />
-                        <CustomText
-                            class="dateInfo"
-                            text="Просрочено"
-                            size="sm"
-                        />
-                    </template>
-                    <template v-else-if="status === 'ready'">
-                        <CustomText
-                            class="dateInfo"
-                            text="•"
-                            size="sm"
-                        />
-                        <CustomText
-                            class="dateInfo"
-                            text="Готова к повторению"
-                            size="sm"
-                        />
-                    </template>
-                </div>
-            </div>
-
-            <button
-                type="button"
-                class="bottomContent"
-                @click="handleTransferToCards"
-            >
-                <div class="cardInfo">
-                    <CustomText
-                        class="name"
-                        :text="card.name"
-                        size="xl"
-                    />
-                    <CustomText
-                        class="sectionName"
-                        :text="sectionName"
-                        size="xs"
-                    />
-                </div>
-                <CustomText
-                    class="dateAgo"
-                    :text="relativeTime"
-                    size="sm"
-                />
-            </button>
+        <div class="plan-date-col">
+            <div class="plan-day">{{ dayMonth }}</div>
+            <div class="plan-weekday">{{ weekDay }}</div>
         </div>
-    </CardContainer>
+
+        <div class="plan-info-col">
+            <div class="plan-card-name">{{ card.name }}</div>
+            <div class="plan-section-name">{{ sectionName }}</div>
+        </div>
+
+        <span
+            class="pill plan-time-pill"
+            :class="statusClass"
+        >
+            {{ relativeTime }}
+        </span>
+    </button>
 </template>
 
 <style scoped lang="scss">
-    .planCard {
-        display: flex;
-        flex-direction: column;
-        gap: var(--gap-4);
+    .plan-strip {
+        display: grid;
+        grid-template-columns: 140px minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 20px;
+        row-gap: 10px;
         width: 100%;
+        padding: 16px 20px;
+        color: var(--ink);
+        text-align: left;
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: 4px 4px 0 var(--shadow);
+        transition:
+            transform 0.15s ease,
+            box-shadow 0.15s ease;
+        cursor: pointer;
 
-        .topContent {
-            display: flex;
-            align-items: center;
-            gap: var(--gap-3);
-            flex: 1;
+        &:hover {
+            box-shadow: 6px 6px 0 var(--hover-shadow);
+            transform: translate(-2px, -2px);
+        }
+    }
 
-            .iconContainer {
-                background-color: var(--bg-purple-100);
-                border-radius: var(--radius-xl);
-                padding: var(--padding-3);
-                flex-shrink: 0;
+    .plan-date-col {
+        min-width: 0;
+    }
 
-                .icon {
-                    color: var(--text-purple-650);
-                }
+    .plan-day {
+        font-family: var(--display);
+        font-size: 0.98rem;
+        font-weight: 700;
+    }
 
-                &.ready {
-                    background-color: var(--bg-yellow-100);
+    .plan-weekday {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.7rem;
+    }
 
-                    .icon {
-                        color: var(--text-yellow-700);
-                    }
-                }
+    .plan-info-col {
+        min-width: 0;
+        padding-right: 8px;
+    }
 
-                &.overdue {
-                    background-color: var(--bg-pink-100);
+    .plan-card-name {
+        margin-bottom: 3px;
+        font-weight: 700;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
 
-                    .icon {
-                        color: var(--text-pink-700);
-                    }
-                }
-            }
+    .plan-section-name {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 
-            .textContainer {
-                display: flex;
-                align-items: baseline;
-                gap: var(--gap-2);
-                flex: 1;
-                flex-wrap: wrap;
+    .plan-time-pill {
+        flex-shrink: 0;
+        justify-self: end;
+        white-space: nowrap;
+    }
 
-                .dateInfo {
-                    color: var(--text-purple-650);
-                }
-
-                &.ready {
-                    .date {
-                        color: var(--text-yellow-900);
-                    }
-
-                    .dateInfo {
-                        color: var(--text-yellow-700);
-                    }
-                }
-
-                &.overdue {
-                    .date {
-                        color: var(--text-pink-900);
-                    }
-
-                    .dateInfo {
-                        color: var(--text-pink-700);
-                    }
-                }
-            }
+    @media (max-width: 768px) {
+        .plan-strip {
+            grid-template-columns: minmax(0, 1fr) auto;
+            column-gap: 14px;
+            row-gap: 8px;
+            padding: 14px 16px;
         }
 
-        .bottomContent {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: var(--gap-3);
-            width: 100%;
-            text-align: left;
+        .plan-date-col {
+            grid-column: 1;
+            grid-row: 1;
+        }
 
-            border: 2px var(--border-purple-200) solid;
-            border-radius: var(--radius-2xl);
-            padding: var(--padding-4);
+        .plan-time-pill {
+            grid-column: 2;
+            grid-row: 1;
+            align-self: start;
+        }
 
-            transition:
-                border-color 0.2s,
-                background-color 0.2s;
-            cursor: pointer;
-
-            &:hover {
-                border-color: var(--border-purple-400);
-                background-color: var(--bg-purple-50);
-            }
-
-            .cardInfo {
-                display: flex;
-                flex-direction: column;
-                gap: var(--gap-1);
-                min-width: 0;
-
-                .name {
-                    overflow-wrap: break-word;
-                }
-
-                .sectionName {
-                    color: var(--text-purple-500);
-                }
-            }
-
-            .dateAgo {
-                flex-shrink: 0;
-                background-color: var(--bg-purple-100);
-                color: var(--text-purple-700);
-                padding: var(--padding-2) var(--padding-3);
-                border-radius: var(--radius-2xl);
-            }
+        .plan-info-col {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            padding-right: 0;
         }
     }
 </style>

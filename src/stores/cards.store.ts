@@ -19,6 +19,7 @@ import {
 } from '@/domain';
 
 import { useNotificationStore } from './notifications.store';
+import { useSectionStore } from './sections.store';
 
 export interface SectionCardStats {
     total: number;
@@ -35,17 +36,23 @@ export const useCardStore = defineStore('cards', () => {
 
     const isEmpty = computed(() => cards.value.length === 0);
 
-    const dueCards = computed<Card[]>(() =>
-        cards.value.filter((card) => isCardDueForRepetition(card, nowMs.value))
-    );
+    const dueCards = computed<Card[]>(() => {
+        const hiddenIds = useSectionStore().hiddenSectionIds;
+        return cards.value.filter(
+            (card) => !hiddenIds.has(card.sectionId) && isCardDueForRepetition(card, nowMs.value)
+        );
+    });
 
     const hasDueCards = computed(() => dueCards.value.length > 0);
 
-    const plannedCards = computed<Card[]>(() =>
-        cards.value
-            .filter((card) => card.repeatInfo.level !== FIRST_LEVEL)
-            .sort((a, b) => a.repeatInfo.nextRepeat - b.repeatInfo.nextRepeat)
-    );
+    const plannedCards = computed<Card[]>(() => {
+        const hiddenIds = useSectionStore().hiddenSectionIds;
+        return cards.value
+            .filter(
+                (card) => !hiddenIds.has(card.sectionId) && card.repeatInfo.level !== FIRST_LEVEL
+            )
+            .sort((a, b) => a.repeatInfo.nextRepeat - b.repeatInfo.nextRepeat);
+    });
 
     const getCardById = (cardId: string): Card | undefined => {
         return cards.value.find((card) => card.id === cardId);
@@ -155,6 +162,66 @@ export const useCardStore = defineStore('cards', () => {
         }
     };
 
+    const pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+
+    const restoreCards = (cardsToRestore: Card[]) => {
+        const existingIds = new Set(cards.value.map((c) => c.id));
+        const toAdd = cardsToRestore.filter((c) => !existingIds.has(c.id));
+        if (toAdd.length > 0) {
+            cards.value = [...toAdd, ...cards.value];
+        }
+    };
+
+    const deleteCardWithUndo = (cardId: string, delayMs = 5000): boolean => {
+        const index = cards.value.findIndex((card) => card.id === cardId);
+        if (index === -1) {
+            Logger.error(`Card ${cardId} does not exist`);
+            return false;
+        }
+
+        const removedCard = cards.value[index]!;
+        cards.value.splice(index, 1);
+
+        const existingTimer = pendingDeletes.get(cardId);
+        if (existingTimer) {
+            clearTimeout(existingTimer);
+        }
+
+        const notifications = useNotificationStore();
+
+        const commitDelete = async () => {
+            pendingDeletes.delete(cardId);
+            try {
+                await CardApi.deleteCard(cardId);
+            } catch (error) {
+                const message =
+                    error instanceof ApiError ? error.message : 'Не удалось удалить карточку';
+                Logger.error('deleteCard failed:', message);
+                restoreCards([removedCard]);
+                notifications.notifyError(message);
+            }
+        };
+
+        const timer = setTimeout(() => {
+            void commitDelete();
+        }, delayMs);
+        pendingDeletes.set(cardId, timer);
+
+        notifications.push('info', `Карточка «${removedCard.name}» удалена`, delayMs, {
+            actionLabel: 'Отменить',
+            onAction: () => {
+                const activeTimer = pendingDeletes.get(cardId);
+                if (activeTimer) {
+                    clearTimeout(activeTimer);
+                    pendingDeletes.delete(cardId);
+                    restoreCards([removedCard]);
+                }
+            },
+        });
+
+        return true;
+    };
+
     const rememberCard = async (card: Card): Promise<Card | null> => {
         const payload = buildRememberUpdate(card, Date.now());
         return updateCard(card.id, payload);
@@ -165,11 +232,23 @@ export const useCardStore = defineStore('cards', () => {
         return updateCard(card.id, payload);
     };
 
-    const removeCardsBySection = (sectionId: string) => {
-        cards.value = cards.value.filter((card) => card.sectionId !== sectionId);
+    const removeCardsBySection = (sectionId: string): Card[] => {
+        const removed: Card[] = [];
+        const kept: Card[] = [];
+        for (const card of cards.value) {
+            if (card.sectionId === sectionId) {
+                removed.push(card);
+            } else {
+                kept.push(card);
+            }
+        }
+        cards.value = kept;
+        return removed;
     };
 
     const reset = () => {
+        pendingDeletes.forEach((timer) => clearTimeout(timer));
+        pendingDeletes.clear();
         cards.value = [];
         isSubmitting.value = false;
     };
@@ -190,6 +269,8 @@ export const useCardStore = defineStore('cards', () => {
         createCard,
         updateCard,
         deleteCard,
+        deleteCardWithUndo,
+        restoreCards,
         rememberCard,
         forgetCard,
         removeCardsBySection,

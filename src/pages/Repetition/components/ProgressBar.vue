@@ -1,7 +1,7 @@
 <script setup lang="ts">
     import { computed } from 'vue';
 
-    import CustomText from '@/shared/ui/components/CustomText.vue';
+    const MAX_VISIBLE_SEGMENTS = 20;
 
     interface Props {
         completed: number;
@@ -10,73 +10,77 @@
 
     const props = defineProps<Props>();
 
-    const progressPercentage = computed(() => {
-        if (props.total <= 0) return 0;
-        const clamped = Math.min(Math.max(props.completed, 0), props.total);
-        return Math.round((clamped / props.total) * 100);
+    const batchInfo = computed(() => {
+        const total = Math.max(0, props.total);
+        const completed = Math.min(Math.max(0, props.completed), total);
+
+        if (total === 0) {
+            return { size: 0, completedInBatch: 0, batchIndex: 0 };
+        }
+
+        const batchIndex =
+            completed >= total
+                ? Math.floor((total - 1) / MAX_VISIBLE_SEGMENTS)
+                : Math.floor(completed / MAX_VISIBLE_SEGMENTS);
+        const batchStart = batchIndex * MAX_VISIBLE_SEGMENTS;
+        const size = Math.min(MAX_VISIBLE_SEGMENTS, Math.max(0, total - batchStart));
+        const completedInBatch = Math.min(size, Math.max(0, completed - batchStart));
+
+        return { size, completedInBatch, batchIndex };
+    });
+
+    const segments = computed(() => {
+        const { size, completedInBatch } = batchInfo.value;
+        return Array.from({ length: size }, (_, idx) => {
+            if (idx < completedInBatch) return 'done';
+            if (idx === completedInBatch) return 'cur';
+            return '';
+        });
     });
 </script>
 
 <template>
     <div
-        class="progressBar"
+        class="block-progress"
         role="progressbar"
         :aria-valuenow="completed"
-        :aria-valuemin="0"
+        aria-valuemin="0"
         :aria-valuemax="total"
     >
-        <div class="numbers">
-            <CustomText :text="`${completed}`" />
-            <CustomText
-                class="slash"
-                text="/"
-            />
-            <CustomText :text="`${total}`" />
-        </div>
-        <div class="progressContainer">
-            <div
-                class="progressFill"
-                :style="{ width: `${progressPercentage}%` }"
-            ></div>
-        </div>
+        <div
+            v-for="(state, idx) in segments"
+            :key="`${batchInfo.batchIndex}-${idx}`"
+            class="bp"
+            :class="state"
+        />
     </div>
 </template>
 
 <style scoped lang="scss">
-    .progressBar {
+    .block-progress {
         display: flex;
-        align-items: center;
-        gap: var(--gap-2);
-        flex-shrink: 0;
+        gap: 6px;
+        width: 100%;
+        margin-bottom: 16px;
+    }
 
-        background-color: var(--bg-white);
-        border-radius: var(--radius-2xl);
-        padding: var(--padding-2) var(--padding-3);
-        box-shadow: var(--shadow-md);
+    .bp {
+        flex: 1;
+        height: 12px;
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 4px;
+        transition:
+            background-color 0.25s ease,
+            transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 
-        .numbers {
-            display: flex;
-            gap: var(--gap-1);
-
-            .slash {
-                color: var(--text-purple-200);
-            }
+        &.done {
+            background: var(--ok);
         }
 
-        .progressContainer {
-            width: 5rem;
-            height: 6px;
-            background-color: var(--bg-purple-100);
-            border-radius: var(--radius-lg);
-            overflow: hidden;
-
-            .progressFill {
-                height: 100%;
-                background: linear-gradient(0.25turn, var(--bg-purple-400), var(--bg-pink-500));
-                border-radius: 4px;
-                transition: width 0.3s ease;
-                min-width: 0;
-            }
+        &.cur {
+            background: var(--accent-2);
+            transform: scaleY(1.15);
         }
     }
 </style>

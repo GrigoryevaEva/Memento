@@ -12,7 +12,10 @@
     "test:watch": "vitest",
     "prepare": "husky",
     "lint": "eslint . --cache",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "changeset": "changeset",
+    "changeset:status": "changeset status",
+    "version-packages": "changeset version"
   },
   "dependencies": {
     "@vueuse/core": "^14.2.1",
@@ -23,6 +26,7 @@
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@stylistic/eslint-plugin": "^2.0.0",
     "@stylistic/stylelint-plugin": "^5.1.0",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",

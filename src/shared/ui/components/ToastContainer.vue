@@ -1,16 +1,19 @@
 <script setup lang="ts">
-    import { useNotificationStore } from '@/stores';
-
-    import CustomButton from './CustomButton.vue';
-    import CustomText from './CustomText.vue';
+    import { type NotificationItem, useNotificationStore } from '@/stores';
 
     const notificationStore = useNotificationStore();
+
+    const handleAction = (item: NotificationItem) => {
+        item.onAction?.();
+        notificationStore.dismiss(item.id);
+    };
 </script>
 
 <template>
-    <div
-        v-if="notificationStore.items.length"
-        class="toastStack"
+    <TransitionGroup
+        tag="div"
+        name="toast-slide"
+        class="toast-stack"
         role="status"
         aria-live="polite"
     >
@@ -20,34 +23,40 @@
             class="toast"
             :class="item.type"
         >
-            <CustomText
-                class="toastText"
-                :text="item.message"
-                size="sm"
-            />
-            <CustomButton
-                icon="x"
-                theme="transparent"
-                aria-label="Закрыть уведомление"
-                :shadow="false"
-                :when-click="() => notificationStore.dismiss(item.id)"
-            />
+            <span class="toast-msg">{{ item.message }}</span>
+            <div class="toast-controls">
+                <button
+                    v-if="item.actionLabel && item.onAction"
+                    type="button"
+                    class="toast-act"
+                    @click="handleAction(item)"
+                >
+                    {{ item.actionLabel }}
+                </button>
+                <button
+                    type="button"
+                    class="toast-close"
+                    aria-label="Закрыть уведомление"
+                    @click="notificationStore.dismiss(item.id)"
+                >
+                    ✕
+                </button>
+            </div>
         </div>
-    </div>
+    </TransitionGroup>
 </template>
 
 <style scoped lang="scss">
-    .toastStack {
+    .toast-stack {
         position: fixed;
-        top: 5rem;
-        right: 1.25rem;
-        z-index: 300;
-
+        right: 20px;
+        bottom: 24px;
+        z-index: 900;
         display: flex;
         flex-direction: column;
-        gap: var(--gap-2);
-
-        width: min(24rem, calc(100% - 2.5rem));
+        gap: 10px;
+        width: calc(100vw - 32px);
+        max-width: 390px;
         pointer-events: none;
     }
 
@@ -55,38 +64,91 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: var(--gap-2);
-
-        padding: var(--padding-3) var(--padding-4);
-        border-radius: var(--radius-2xl);
-        box-shadow: var(--shadow-lg);
+        gap: 12px;
+        padding: 13px 16px;
+        color: var(--ink);
+        font-size: 0.84rem;
+        font-weight: 600;
+        background: var(--surface);
+        border: 2.5px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 5px 5px 0 var(--shadow);
         pointer-events: auto;
 
         &.error {
-            background-color: var(--bg-red-100);
-            border: 1px solid var(--bg-red-200);
-
-            .toastText {
-                color: var(--text-red-700);
-            }
+            color: var(--on-accent-2);
+            background: var(--accent-2);
         }
 
         &.success {
-            background-color: var(--bg-green-100);
-            border: 1px solid var(--bg-green-200);
-
-            .toastText {
-                color: var(--text-green-800);
-            }
+            color: var(--on-ok);
+            background: var(--ok);
         }
+    }
 
-        &.info {
-            background-color: var(--bg-purple-100);
-            border: 1px solid var(--border-purple-200);
+    .toast-msg {
+        line-height: 1.35;
+    }
 
-            .toastText {
-                color: var(--text-purple-800);
-            }
+    .toast-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .toast-act {
+        padding: 5px 10px;
+        color: inherit;
+        font-family: var(--mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        background: transparent;
+        border: 1.5px solid currentcolor;
+        border-radius: 7px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .toast-close {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        color: inherit;
+        font-family: var(--mono);
+        font-size: 0.78rem;
+        font-weight: 700;
+        opacity: 0.8;
+        cursor: pointer;
+
+        &:hover {
+            opacity: 1;
+        }
+    }
+
+    .toast-slide-enter-active,
+    .toast-slide-leave-active {
+        transition:
+            opacity 0.24s ease,
+            transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast-slide-enter-from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.96);
+    }
+
+    .toast-slide-leave-to {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+    }
+
+    @media (max-width: 768px) {
+        .toast-stack {
+            right: 14px;
+            bottom: 92px;
         }
     }
 </style>

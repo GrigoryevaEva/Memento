@@ -51,7 +51,9 @@ describe('API mappers', () => {
             },
         ]);
 
-        expect(result.sections).toEqual([{ id: 's1', name: 'English', color: 'blue' }]);
+        expect(result.sections).toEqual([
+            { id: 's1', name: 'English', color: 'blue', isHiddenFromReview: false },
+        ]);
         expect(result.cards).toEqual([
             {
                 id: 'c1',

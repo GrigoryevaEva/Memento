@@ -130,4 +130,70 @@ describe('Pinia stores', () => {
         notifications.dismiss(id);
         expect(notifications.items).toHaveLength(0);
     });
+
+    it('supports Undo toast for deleting sections and cards without premature API calls', async () => {
+        vi.useFakeTimers();
+        try {
+            const sectionStore = useSectionStore();
+            const cardStore = useCardStore();
+            const notifications = useNotificationStore();
+
+            sectionStore.setSections([sectionA, sectionB]);
+            cardStore.setCards([card1, card2]);
+
+            const deleteSectionSpy = vi
+                .spyOn(SectionApi, 'deleteSection')
+                .mockResolvedValue(undefined);
+            const deleteCardSpy = vi.spyOn(CardApi, 'deleteCard').mockResolvedValue(undefined);
+
+            expect(cardStore.deleteCardWithUndo('card-1', 5000)).toBe(true);
+            expect(cardStore.cards.map((c) => c.id)).toEqual(['card-2']);
+            expect(notifications.items).toHaveLength(1);
+            expect(notifications.items[0]?.actionLabel).toBe('Отменить');
+
+            notifications.items[0]?.onAction?.();
+            expect(cardStore.cards.map((c) => c.id)).toContain('card-1');
+            await vi.advanceTimersByTimeAsync(6000);
+            expect(deleteCardSpy).not.toHaveBeenCalled();
+
+            notifications.clear();
+            expect(sectionStore.deleteSectionWithUndo('sec-a', 5000)).toBe(true);
+            expect(sectionStore.sections.map((s) => s.id)).toEqual(['sec-b']);
+            expect(cardStore.cards).toHaveLength(0);
+            expect(notifications.items[0]?.actionLabel).toBe('Отменить');
+
+            notifications.items[0]?.onAction?.();
+            expect(sectionStore.sections.map((s) => s.id)).toEqual(['sec-a', 'sec-b']);
+            expect(cardStore.cards).toHaveLength(2);
+            await vi.advanceTimersByTimeAsync(6000);
+            expect(deleteSectionSpy).not.toHaveBeenCalled();
+
+            notifications.clear();
+            expect(sectionStore.deleteSectionWithUndo('sec-b', 5000)).toBe(true);
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(deleteSectionSpy).toHaveBeenCalledWith('sec-b');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('excludes cards of hidden sections from dueCards and plannedCards', () => {
+        const sectionStore = useSectionStore();
+        const cardStore = useCardStore();
+
+        sectionStore.setSections([
+            { ...sectionA, isHiddenFromReview: true },
+            { ...sectionB, isHiddenFromReview: false },
+        ]);
+        const cardInB: Card = {
+            ...card2,
+            id: 'card-3',
+            sectionId: 'sec-b',
+            repeatInfo: { level: 2, nextRepeat: Date.now() + 86_400_000 },
+        };
+        cardStore.setCards([card1, card2, cardInB]);
+
+        expect(cardStore.dueCards).toEqual([]);
+        expect(cardStore.plannedCards.map((c) => c.id)).toEqual(['card-3']);
+    });
 });
