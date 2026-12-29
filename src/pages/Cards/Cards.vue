@@ -93,26 +93,26 @@
 
 <template>
     <div class="cards-page">
-        <div class="sec-bar">
-            <div class="sec-bar-left">
-                <button
-                    type="button"
-                    class="btn-outline back-btn"
-                    @click="handleGoBack"
-                >
-                    ← К разделам
-                </button>
-                <h1>{{ section?.name ?? 'Раздел' }}</h1>
-            </div>
-
+        <div class="cards-header">
             <button
-                v-if="showHeaderCreateBtn"
                 type="button"
-                class="btn-block new-card-btn"
-                @click="handleOpenCreateModal"
+                class="btn-outline back-btn"
+                @click="handleGoBack"
             >
-                + Новая карточка
+                ← К разделам
             </button>
+
+            <div class="sec-bar">
+                <h1>{{ section?.name ?? 'Раздел' }}</h1>
+                <button
+                    v-if="showHeaderCreateBtn"
+                    type="button"
+                    class="btn-block new-card-btn"
+                    @click="handleOpenCreateModal"
+                >
+                    + Новая карточка
+                </button>
+            </div>
         </div>
 
         <DataStateCard
@@ -194,33 +194,36 @@
         margin: 0 auto;
     }
 
-    .sec-bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 20px;
-
-        h1 {
-            font-family: var(--display);
-            font-size: clamp(1.38rem, 2.5vw, 2rem);
-            font-weight: 900;
-            text-transform: uppercase;
-            word-break: break-word;
-        }
-    }
-
-    .sec-bar-left {
+    .cards-header {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
         gap: 10px;
-        min-width: 0;
+        margin-bottom: 20px;
+    }
+
+    .sec-bar {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        width: 100%;
+
+        h1 {
+            flex: 1 1 auto;
+            min-width: 0;
+            font-family: var(--display);
+            font-size: clamp(1.18rem, 2.5vw, 2rem);
+            font-weight: 900;
+            line-height: 1.15;
+            text-transform: uppercase;
+            overflow-wrap: break-word;
+        }
     }
 
     .new-card-btn {
-        margin-left: auto;
+        flex-shrink: 0;
         white-space: nowrap;
     }
 
@@ -270,12 +273,16 @@
         }
 
         .sec-bar {
-            align-items: flex-start;
+            gap: 10px;
+
+            h1 {
+                font-size: clamp(1.05rem, 4.4vw, 1.35rem);
+            }
         }
 
         .new-card-btn {
-            align-self: flex-end;
-            margin-left: auto;
+            padding: 9px 13px;
+            font-size: 0.72rem;
         }
     }
 </style>
