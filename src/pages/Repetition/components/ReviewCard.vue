@@ -424,9 +424,9 @@
         flex: 1 1 auto;
         flex-direction: column;
         justify-content: space-between;
-        gap: 20px;
+        gap: clamp(12px, 2vh, 20px);
         min-height: 0;
-        padding: 24px 34px 28px;
+        padding: clamp(16px, 2.5vh, 24px) 34px clamp(18px, 2.8vh, 28px);
         overflow: hidden;
     }
 
@@ -483,11 +483,13 @@
 
     .rep-cue {
         display: flex;
+        flex: 1 1 auto;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 10px;
-        padding: 32px 22px;
+        min-height: 0;
+        padding: clamp(16px, 3vh, 32px) 22px;
         color: var(--muted);
         font-family: var(--mono);
         font-size: 0.82rem;

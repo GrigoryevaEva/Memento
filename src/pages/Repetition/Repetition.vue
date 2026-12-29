@@ -448,8 +448,8 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
-        height: calc(100dvh - 316px);
-        max-height: calc(100dvh - 316px);
+        height: calc(100dvh - 230px);
+        max-height: calc(100dvh - 230px);
         max-width: 720px;
         margin: 0 auto;
         perspective: 1100px;
