@@ -367,8 +367,8 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         await page.locator('.dialog-actions button[type="submit"]').click();
 
         await expect(page.locator('.b-item')).toHaveCount(1);
-        await expect(page.locator('.b-meta')).toContainText('ЭТАП 5/12');
-        await expect(page.locator('.new-card-btn')).toBeVisible();
+        await expect(page.locator('.spine-lvl')).toHaveText('V');
+        await expect(page.locator('.mobile-new-card-btn')).toBeVisible();
         expect(capturedCardPayload).not.toBeNull();
         expect((capturedCardPayload!.repeat_info as { level: number }).level).toBe(5);
         expect(
@@ -405,5 +405,83 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         await page.locator('.mobile-bottom-dock a[href="/repetition"]').click();
         await expect(page.locator('.state-card.is-error')).toBeVisible();
         await expect(page.locator('.empty-poster')).toHaveCount(0);
+    });
+
+    test('repetition page locks card height and scrolls only revealed long text on mobile', async ({
+        page,
+    }) => {
+        const longPoem = Array.from(
+            { length: 28 },
+            (_, idx) => `Строка ${idx + 1}: Мело, мело по всей земле во все пределы.`
+        ).join('\n');
+
+        await page.route('**/api/auth/me', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(MOCK_USER),
+            })
+        );
+        await page.route('**/api/section', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify([
+                    {
+                        id: '00000000-0000-0000-0000-000000000401',
+                        name: 'Поэзия и стихи',
+                        color: 'orange',
+                        is_hidden_from_review: false,
+                        cards: [
+                            {
+                                id: '00000000-0000-0000-0000-000000000402',
+                                section_id: '00000000-0000-0000-0000-000000000401',
+                                name: 'Б. Л. Пастернак — Зимняя ночь',
+                                text: longPoem,
+                                created_at: Math.floor(Date.now() / 1000) - 3600,
+                                forget_count: 0,
+                                repeat_info: { level: 0, next_repeat_at: 0 },
+                            },
+                        ],
+                    },
+                ]),
+            })
+        );
+
+        await page.goto('/repetition');
+        await expect(page.locator('.rep-poster')).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+        await assertHeaderAndDockLocked(page);
+
+        const beforeReveal = await page.locator('.views-stage').evaluate((el) => ({
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+        }));
+        expect(beforeReveal.scrollHeight).toBeLessThanOrEqual(beforeReveal.clientHeight + 2);
+
+        await page.locator('.rep-actions .check-btn').click();
+        await expect(page.locator('.rep-a')).toBeVisible();
+        await page.waitForTimeout(950);
+
+        const afterReveal = await page.evaluate(() => {
+            const stage = document.querySelector<HTMLElement>('.views-stage')!;
+            const answer = document.querySelector<HTMLElement>('.rep-a')!;
+            const actions = document.querySelector<HTMLElement>('.rep-actions')!;
+            const dock = document.querySelector<HTMLElement>('.mobile-bottom-dock')!;
+            return {
+                stageScrollHeight: stage.scrollHeight,
+                stageClientHeight: stage.clientHeight,
+                answerScrollHeight: answer.scrollHeight,
+                answerClientHeight: answer.clientHeight,
+                actionsBottom: actions.getBoundingClientRect().bottom,
+                dockTop: dock.getBoundingClientRect().top,
+            };
+        });
+
+        expect(afterReveal.stageScrollHeight).toBeLessThanOrEqual(
+            afterReveal.stageClientHeight + 2
+        );
+        expect(afterReveal.answerScrollHeight).toBeGreaterThan(afterReveal.answerClientHeight);
+        expect(afterReveal.actionsBottom).toBeLessThanOrEqual(afterReveal.dockTop);
     });
 });

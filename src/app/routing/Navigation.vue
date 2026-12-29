@@ -8,12 +8,10 @@
 
     interface Props {
         mobile?: boolean;
-        onLogout?: () => void;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         mobile: false,
-        onLogout: undefined,
     });
 
     const route = useRoute();
@@ -21,7 +19,7 @@
 
     const dockRef = ref<HTMLElement | null>(null);
     const indicatorRef = ref<HTMLElement | null>(null);
-    const noAnim = ref(true);
+    let hasPositioned = false;
     let resizeObserver: ResizeObserver | null = null;
 
     const dueCount = computed(() => cardStore.dueCards.length);
@@ -55,17 +53,21 @@
         const active = dock.querySelector<HTMLElement>(selector);
         if (!active || active.offsetWidth === 0) return;
 
-        if (instant) {
-            noAnim.value = true;
+        const shouldSnap = instant || !hasPositioned;
+        if (shouldSnap) {
+            ind.classList.add('no-anim');
+        } else {
+            ind.classList.remove('no-anim');
         }
+
         ind.style.width = `${active.offsetWidth}px`;
         ind.style.height = `${active.offsetHeight}px`;
         ind.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
 
-        if (instant) {
-            requestAnimationFrame(() => {
-                noAnim.value = false;
-            });
+        if (shouldSnap) {
+            void ind.offsetWidth;
+            ind.classList.remove('no-anim');
+            hasPositioned = true;
         }
     };
 
@@ -109,7 +111,6 @@
         <div
             ref="indicatorRef"
             class="nav-indicator"
-            :class="{ 'no-anim': noAnim }"
         />
         <RouterLink
             v-for="(item, index) in navItems"
@@ -134,7 +135,6 @@
             <div
                 ref="indicatorRef"
                 class="mobile-indicator"
-                :class="{ 'no-anim': noAnim }"
             />
             <RouterLink
                 v-for="item in navItems"
@@ -208,33 +208,6 @@
                 </svg>
                 <span>{{ getMobileLabel(item.path, item.name) }}</span>
             </RouterLink>
-
-            <button
-                type="button"
-                class="mobile-nav-btn"
-                aria-label="Выйти из аккаунта"
-                @click="onLogout?.()"
-            >
-                <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.2"
-                    aria-hidden="true"
-                >
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line
-                        x1="21"
-                        y1="12"
-                        x2="9"
-                        y2="12"
-                    />
-                </svg>
-                <span>Выйти</span>
-            </button>
         </div>
     </nav>
 </template>
@@ -303,7 +276,7 @@
     .mobile-dock-inner {
         position: relative;
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: 4px;
     }
 

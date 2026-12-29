@@ -22,8 +22,25 @@
     const notificationModalRef = ref<InstanceType<typeof NotificationSettingsModal> | null>(null);
     const giantCurveRef = ref<SVGSVGElement | null>(null);
     const viewsStageRef = ref<HTMLElement | null>(null);
+    const showScrollTop = ref(false);
+    const isLogoutConfirmOpen = ref(false);
     const guestInfoTriggerSeq = ref(0);
     const guestInfoTriggerEl = ref<HTMLElement | null>(null);
+
+    const updateScrollTopVisibility = () => {
+        const stageScroll = viewsStageRef.value?.scrollTop ?? 0;
+        const winScroll = typeof window !== 'undefined' ? window.scrollY : 0;
+        showScrollTop.value = Math.max(stageScroll, winScroll) > 240;
+    };
+
+    const handleScrollToTop = () => {
+        if (viewsStageRef.value && viewsStageRef.value.scrollTop > 0) {
+            viewsStageRef.value.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        if (typeof window !== 'undefined' && window.scrollY > 0) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
 
     watch(
         () => route.fullPath,
@@ -31,6 +48,7 @@
             if (viewsStageRef.value) {
                 viewsStageRef.value.scrollTop = 0;
             }
+            showScrollTop.value = false;
         }
     );
 
@@ -67,10 +85,12 @@
         if (!prefersReducedMotion) {
             window.addEventListener('mousemove', handleMouseMove, { passive: true });
         }
+        window.addEventListener('scroll', updateScrollTopVisibility, { passive: true });
     });
 
     onBeforeUnmount(() => {
         window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('scroll', updateScrollTopVisibility);
     });
 
     const handleLogoClick = () => {
@@ -79,7 +99,16 @@
         }
     };
 
-    const handleLogout = async () => {
+    const handleRequestLogout = () => {
+        isLogoutConfirmOpen.value = true;
+    };
+
+    const handleCancelLogout = () => {
+        isLogoutConfirmOpen.value = false;
+    };
+
+    const handleConfirmLogout = async () => {
+        isLogoutConfirmOpen.value = false;
         await authStore.logout();
         await router.push(AUTH_PATH);
     };
@@ -301,6 +330,36 @@
                             </svg>
                         </span>
                     </button>
+
+                    <button
+                        v-if="authStore.isAuthenticated"
+                        type="button"
+                        class="mobile-logout-btn"
+                        title="Выйти из аккаунта"
+                        aria-label="Выйти из аккаунта"
+                        @click="handleRequestLogout"
+                    >
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.3"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line
+                                x1="21"
+                                y1="12"
+                                x2="9"
+                                y2="12"
+                            />
+                        </svg>
+                    </button>
                 </div>
             </header>
 
@@ -353,7 +412,7 @@
                             class="logout-icon-btn"
                             title="Выйти из аккаунта"
                             aria-label="Выйти из аккаунта"
-                            @click="handleLogout"
+                            @click="handleRequestLogout"
                         >
                             <svg
                                 width="14"
@@ -382,6 +441,7 @@
             <main
                 ref="viewsStageRef"
                 class="views-stage"
+                @scroll.passive="updateScrollTopVisibility"
             >
                 <div
                     v-if="!authStore.isInitialized"
@@ -416,11 +476,82 @@
             </main>
         </div>
 
+        <Transition name="scroll-top-fade">
+            <button
+                v-if="authStore.isAuthenticated && showScrollTop"
+                type="button"
+                class="scroll-top-btn"
+                title="Вернуться наверх"
+                aria-label="Вернуться наверх"
+                @click="handleScrollToTop"
+            >
+                <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <polyline points="18 15 12 9 6 15" />
+                </svg>
+            </button>
+        </Transition>
+
         <Navigation
             v-if="authStore.isAuthenticated"
             mobile
-            :on-logout="handleLogout"
         />
+
+        <Teleport to="body">
+            <Transition name="modal-fade">
+                <div
+                    v-if="isLogoutConfirmOpen"
+                    class="modal-backdrop visible"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Подтверждение выхода"
+                    @click.self="handleCancelLogout"
+                >
+                    <div class="dialog-box logout-confirm-box">
+                        <div class="dialog-head">
+                            <h2>Выйти из аккаунта?</h2>
+                            <button
+                                type="button"
+                                class="btn-outline logout-close-btn"
+                                aria-label="Закрыть"
+                                @click="handleCancelLogout"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <p class="logout-confirm-text">
+                            Текущая сессия будет завершена. Ваши разделы и карточки останутся
+                            сохранены.
+                        </p>
+                        <div class="dialog-actions">
+                            <button
+                                type="button"
+                                class="btn-block logout-confirm-btn"
+                                @click="handleConfirmLogout"
+                            >
+                                Выйти
+                            </button>
+                            <button
+                                type="button"
+                                class="btn-outline"
+                                @click="handleCancelLogout"
+                            >
+                                Отмена
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
 
         <CommandPalette
             v-if="authStore.isAuthenticated"
@@ -485,7 +616,7 @@
     .shell {
         position: relative;
         z-index: 2;
-        max-width: 1120px;
+        max-width: 1200px;
         margin: 0 auto;
         padding: 18px 24px 0;
     }
@@ -773,9 +904,96 @@
         }
     }
 
+    .mobile-logout-btn {
+        display: none;
+        place-items: center;
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        color: var(--ink);
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 50%;
+        box-shadow: 3px 3px 0 var(--shadow);
+        transition:
+            transform 0.14s ease,
+            background-color 0.15s ease,
+            color 0.15s ease;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--on-accent-2);
+            background: var(--accent-2);
+            transform: translateY(-1px);
+        }
+    }
+
+    .logout-confirm-box {
+        width: min(420px, 100%);
+    }
+
+    .logout-close-btn {
+        padding: 6px 11px;
+    }
+
+    .logout-confirm-text {
+        color: var(--muted);
+        font-size: 0.94rem;
+        line-height: 1.5;
+    }
+
+    .logout-confirm-btn {
+        color: var(--on-accent-2);
+        background: var(--accent-2);
+    }
+
     .views-stage {
         position: relative;
         width: 100%;
+    }
+
+    .scroll-top-btn {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+        z-index: 90;
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        color: var(--on-accent-3);
+        background: var(--accent-3);
+        border: 2.5px solid var(--border);
+        border-radius: 50%;
+        box-shadow: 4px 4px 0 var(--shadow);
+        transition:
+            transform 0.16s ease,
+            box-shadow 0.16s ease;
+        cursor: pointer;
+
+        &:hover {
+            box-shadow: 5px 5px 0 var(--shadow);
+            transform: translate(-1px, -2px);
+        }
+
+        &:active {
+            box-shadow: 2px 2px 0 var(--shadow);
+            transform: translate(1px, 1px);
+        }
+    }
+
+    .scroll-top-fade-enter-active,
+    .scroll-top-fade-leave-active {
+        transition:
+            opacity 0.2s ease,
+            transform 0.22s cubic-bezier(0.22, 1.2, 0.36, 1);
+    }
+
+    .scroll-top-fade-enter-from,
+    .scroll-top-fade-leave-to {
+        opacity: 0;
+        transform: translateY(12px) scale(0.85);
     }
 
     .bootstrap-loader {
@@ -856,6 +1074,10 @@
             display: inline-flex;
         }
 
+        .mobile-logout-btn {
+            display: grid;
+        }
+
         .brand-masthead {
             position: relative;
             z-index: 90;
@@ -887,6 +1109,13 @@
             -webkit-overflow-scrolling: touch;
         }
 
+        .scroll-top-btn {
+            right: 16px;
+            bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+            width: 44px;
+            height: 44px;
+        }
+
         .bootstrap-loader {
             flex: 1 1 auto;
             min-height: 100%;
@@ -894,7 +1123,7 @@
 
         .brand-right {
             flex-shrink: 0;
-            gap: 6px;
+            gap: 10px;
         }
 
         .wordmark {
@@ -914,6 +1143,10 @@
     @media (max-width: 400px) {
         .brand-masthead {
             padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+        }
+
+        .brand-right {
+            gap: 8px;
         }
 
         .mobile-search-btn {

@@ -448,18 +448,26 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
-        min-height: calc(100dvh - 230px);
+        height: calc(100dvh - 316px);
+        max-height: calc(100dvh - 316px);
         max-width: 720px;
         margin: 0 auto;
         perspective: 1100px;
     }
 
     .rep-center-bundle {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
         width: 100%;
+        height: 100%;
+        max-height: 100%;
+        min-height: 0;
     }
 
     .rep-meta-bar {
         display: flex;
+        flex-shrink: 0;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
@@ -520,7 +528,11 @@
 
     .swipe-deck-wrap {
         position: relative;
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
         width: 100%;
+        min-height: 0;
         padding-bottom: 18px;
     }
 
@@ -597,11 +609,12 @@
 
     .rep-footer-controls {
         display: flex;
+        flex-shrink: 0;
         flex-wrap: wrap;
         align-items: center;
         justify-content: center;
         gap: 12px;
-        margin-top: 18px;
+        margin-top: 14px;
     }
 
     .hide-new-toggle {
@@ -794,11 +807,16 @@
 
     @media (max-width: 768px) {
         .rep-stage {
-            flex: 1 0 auto;
+            flex: 1 1 auto;
             width: 100%;
-            min-height: 100%;
-            padding: 14px 0;
-            overflow-x: clip;
+            height: 100%;
+            max-height: 100%;
+            min-height: 0;
+            padding: 10px 0 4px;
+        }
+
+        .rep-footer-controls {
+            margin-top: 10px;
         }
 
         .empty-poster {

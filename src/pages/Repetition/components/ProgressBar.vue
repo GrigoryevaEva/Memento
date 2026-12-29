@@ -59,9 +59,10 @@
 <style scoped lang="scss">
     .block-progress {
         display: flex;
+        flex-shrink: 0;
         gap: 6px;
         width: 100%;
-        margin-bottom: 16px;
+        margin-bottom: 14px;
     }
 
     .bp {

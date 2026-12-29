@@ -9,7 +9,6 @@
         formatDayMonth,
         formatRelativeTimeRu,
         formatWeekDay,
-        LAST_LEVEL,
         type SectionColor,
     } from '@/domain';
     import { useCardStore, useSectionStore } from '@/stores';
@@ -40,7 +39,11 @@
     const relativeTime = computed(() =>
         formatRelativeTimeRu(props.card.repeatInfo.nextRepeat, cardStore.nowMs)
     );
-    const dayMonth = computed(() => formatDayMonth(props.card.repeatInfo.nextRepeat));
+    const dayMonthParts = computed(() => {
+        const formatted = formatDayMonth(props.card.repeatInfo.nextRepeat);
+        const [day = '', ...rest] = formatted.split(/\s+/);
+        return { day, month: rest.join(' ') };
+    });
     const weekDay = computed(() => formatWeekDay(props.card.repeatInfo.nextRepeat));
     const section = computed(() => sectionStore.getSectionById(props.card.sectionId));
     const sectionName = computed(() => section.value?.name ?? '');
@@ -57,32 +60,36 @@
             class="plan-date-col"
             :class="`sp-${sectionColor}`"
         >
-            <div class="plan-day">{{ dayMonth }}</div>
+            <div class="plan-day">
+                <span class="plan-day-num">{{ dayMonthParts.day }}</span>
+                <span
+                    v-if="dayMonthParts.month"
+                    class="plan-day-month"
+                >
+                    {{ dayMonthParts.month }}
+                </span>
+            </div>
             <div class="plan-weekday">{{ weekDay }}</div>
         </div>
 
         <div class="plan-body">
-            <div class="plan-info-col">
-                <div class="plan-card-name">{{ card.name }}</div>
-                <div class="plan-meta-row">
-                    <span
-                        class="plan-section-badge"
-                        :class="`sp-${sectionColor}`"
-                    >
-                        {{ sectionName }}
-                    </span>
-                    <span class="plan-stage-badge">
-                        ЭТАП {{ card.repeatInfo.level }}/{{ LAST_LEVEL }}
-                    </span>
-                </div>
+            <div class="plan-top-meta">
+                <span
+                    class="pill plan-time-pill"
+                    :class="statusClass"
+                >
+                    {{ relativeTime }}
+                </span>
             </div>
 
-            <span
-                class="pill plan-time-pill"
-                :class="statusClass"
-            >
-                {{ relativeTime }}
-            </span>
+            <div class="plan-card-name">{{ card.name }}</div>
+        </div>
+
+        <div
+            class="plan-section-bar"
+            :class="`sp-${sectionColor}`"
+        >
+            <span class="plan-section-name">{{ sectionName }}</span>
         </div>
     </button>
 </template>
@@ -90,9 +97,11 @@
 <style scoped lang="scss">
     .plan-strip {
         display: grid;
-        grid-template-columns: 126px minmax(0, 1fr);
+        grid-template-columns: 108px minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
         align-items: stretch;
         width: 100%;
+        min-height: 136px;
         padding: 0;
         color: var(--ink);
         text-align: left;
@@ -115,94 +124,117 @@
     .plan-date-col {
         display: flex;
         flex-direction: column;
+        align-items: center;
         justify-content: center;
-        gap: 2px;
+        gap: 3px;
         min-width: 0;
-        padding: 14px 14px;
-        border-right: 2.5px solid var(--border);
+        padding: 10px;
+        text-align: center;
+        border-right: 2.5px dashed var(--border);
     }
 
     .plan-day {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         font-family: var(--display);
-        font-size: 0.94rem;
         font-weight: 900;
         line-height: 1.15;
     }
 
+    .plan-day-num {
+        font-size: 1.32rem;
+        line-height: 1.02;
+    }
+
+    .plan-day-month {
+        font-size: 0.78rem;
+        overflow-wrap: anywhere;
+    }
+
     .plan-weekday {
         font-family: var(--mono);
-        font-size: 0.68rem;
+        font-size: 0.62rem;
         font-weight: 700;
         text-transform: uppercase;
         opacity: 0.82;
+        white-space: nowrap;
     }
 
     .plan-body {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
+        flex-direction: column;
+        gap: 8px;
         min-width: 0;
-        padding: 14px 18px;
+        padding: 10px 14px 10px;
     }
 
-    .plan-info-col {
+    .plan-top-meta {
         display: flex;
-        flex-direction: column;
-        gap: 7px;
-        min-width: 0;
+        align-items: center;
+        justify-content: flex-start;
     }
 
     .plan-card-name {
+        display: -webkit-box;
+        flex: 1 1 auto;
         font-family: var(--display);
-        font-size: 0.94rem;
+        font-size: 0.92rem;
         font-weight: 700;
         line-height: 1.32;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
         overflow-wrap: anywhere;
         word-break: break-word;
     }
 
-    .plan-meta-row {
+    .plan-section-bar {
+        position: relative;
+        grid-column: 1 / -1;
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 6px;
+        min-width: 0;
+        padding: 8px 14px 6px;
+
+        &::before {
+            position: absolute;
+            top: 0;
+            right: 0;
+            left: 0;
+            height: 3px;
+            content: '';
+            background: repeating-linear-gradient(
+                90deg,
+                var(--surface) 0 11px,
+                transparent 11px 19px
+            );
+        }
     }
 
-    .plan-section-badge {
-        display: inline-flex;
-        align-items: center;
-        max-width: 240px;
-        padding: 2px 9px;
-        font-family: var(--mono);
-        font-size: 0.68rem;
+    .plan-section-name {
+        font-family: var(--ui);
+        font-size: 0.8rem;
         font-weight: 700;
-        border: 1.5px solid var(--border);
-        border-radius: 6px;
+        line-height: 1.25;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .plan-stage-badge {
-        padding: 2px 8px;
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 0.66rem;
-        font-weight: 700;
-        background: var(--canvas);
-        border: 1.5px solid rgb(128 128 128 / 32%);
-        border-radius: 6px;
-    }
-
     .plan-time-pill {
         flex-shrink: 0;
+        padding: 4px 10px;
+        font-size: 0.74rem;
         white-space: nowrap;
     }
 
-    @media (max-width: 768px) {
+    @media (max-width: 640px) {
         .plan-strip {
             grid-template-columns: 1fr;
+            grid-template-rows: auto 1fr auto;
+            min-height: 0;
         }
 
         .plan-date-col {
@@ -210,19 +242,28 @@
             align-items: baseline;
             justify-content: space-between;
             padding: 9px 14px;
+            text-align: left;
             border-right: none;
-            border-bottom: 2px solid var(--border);
+            border-bottom: 2px dashed var(--border);
+        }
+
+        .plan-day {
+            flex-direction: row;
+            align-items: baseline;
+            gap: 5px;
+        }
+
+        .plan-day-num,
+        .plan-day-month {
+            font-size: 0.92rem;
         }
 
         .plan-body {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 10px;
-            padding: 12px 14px;
+            padding: 10px 14px 12px;
         }
 
-        .plan-time-pill {
-            align-self: flex-start;
+        .plan-card-name {
+            -webkit-line-clamp: 4;
         }
     }
 </style>

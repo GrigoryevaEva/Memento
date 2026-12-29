@@ -1,4 +1,13 @@
-export const SECTION_COLORS = ['purple', 'pink', 'blue', 'green', 'yellow', 'orange'] as const;
+export const SECTION_COLORS = [
+    'blue',
+    'green',
+    'orange',
+    'purple',
+    'yellow',
+    'olive',
+    'burgundy',
+    'pink',
+] as const;
 
 export type SectionColor = (typeof SECTION_COLORS)[number];
 

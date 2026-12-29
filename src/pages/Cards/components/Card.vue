@@ -129,20 +129,31 @@
         return formatRelativeTimeRu(props.card.repeatInfo.nextRepeat, cardStore.nowMs);
     });
 
+    const ROMAN_LEVELS = [
+        '0',
+        'I',
+        'II',
+        'III',
+        'IV',
+        'V',
+        'VI',
+        'VII',
+        'VIII',
+        'IX',
+        'X',
+        'XI',
+        'XII',
+    ] as const;
+
     const displayNum = computed(() => String(props.index + 1).padStart(2, '0'));
+    const romanLevel = computed(
+        () => ROMAN_LEVELS[props.card.repeatInfo.level] ?? String(props.card.repeatInfo.level)
+    );
     const progressPercent = computed(() => getCardProgressPercent(props.card));
 
-    const progressTone = computed(() => {
-        if (progressPercent.value >= 70) return 'high';
-        if (progressPercent.value >= 30) return 'mid';
-        return 'low';
-    });
-
     const metaLine = computed(() => {
-        const level = props.card.repeatInfo.level;
-        const percent = progressPercent.value;
         const created = formatDateOnly(props.card.createdAt);
-        return `ЭТАП ${level}/${LAST_LEVEL} · ${percent}% · СОЗДАНА ${created} · ЗАБЫТА ${props.card.forgetCount}×`;
+        return `СОЗДАНА ${created} · ЗАБЫТА ${props.card.forgetCount}×`;
     });
 
     const toggleExpand = () => {
@@ -178,83 +189,78 @@
         <div
             class="b-item-spine"
             :class="`sp-${sectionColor}`"
-            aria-hidden="true"
         >
-            <span class="spine-num">{{ displayNum }}</span>
-            <span class="spine-lvl">L{{ card.repeatInfo.level }}</span>
+            <span
+                class="spine-num"
+                aria-hidden="true"
+            >
+                {{ displayNum }}
+            </span>
+            <div
+                class="spine-bottom"
+                :title="`Этап ${card.repeatInfo.level} из ${LAST_LEVEL} · ${progressPercent}%`"
+            >
+                <span class="spine-pct">{{ progressPercent }}%</span>
+                <span class="spine-lvl">{{ romanLevel }}</span>
+            </div>
         </div>
 
         <div class="b-item-main">
             <div class="b-item-head">
-                <div class="b-item-head-left">
-                    <div class="b-item-badges-row">
-                        <span
-                            class="pill status-pill"
-                            :class="statusClass"
-                        >
-                            {{ statusText }}
-                        </span>
+                <div class="b-item-top-row">
+                    <span
+                        class="pill status-pill"
+                        :class="statusClass"
+                    >
+                        {{ statusText }}
+                    </span>
+
+                    <div class="card-actions">
                         <button
-                            v-if="canReviewNow"
                             type="button"
-                            class="review-jump-btn"
-                            :class="{ 'is-new': isNewCard }"
-                            :title="
-                                isNewCard
-                                    ? 'Перейти к изучению этой карточки'
-                                    : 'Перейти к повторению этой карточки'
-                            "
-                            @click="handleGoToRepetition"
+                            class="icon-act"
+                            title="Редактировать карточку"
+                            aria-label="Редактировать"
+                            @click="handleEdit"
                         >
-                            {{ isNewCard ? 'Выучить →' : 'Повторить →' }}
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.3"
+                                aria-hidden="true"
+                            >
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                        </button>
+                        <button
+                            type="button"
+                            class="icon-act del"
+                            title="Удалить карточку"
+                            aria-label="Удалить"
+                            @click="handleDelete"
+                        >
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.3"
+                                aria-hidden="true"
+                            >
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                <path d="M10 11v6M14 11v6" />
+                            </svg>
                         </button>
                     </div>
-                    <h3 class="b-item-title">{{ card.name }}</h3>
                 </div>
 
-                <div class="card-actions">
-                    <button
-                        type="button"
-                        class="icon-act"
-                        title="Редактировать карточку"
-                        aria-label="Редактировать"
-                        @click="handleEdit"
-                    >
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2.3"
-                            aria-hidden="true"
-                        >
-                            <path d="M12 20h9" />
-                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        class="icon-act del"
-                        title="Удалить карточку"
-                        aria-label="Удалить"
-                        @click="handleDelete"
-                    >
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2.3"
-                            aria-hidden="true"
-                        >
-                            <polyline points="3 6 5 6 21 6" />
-                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                            <path d="M10 11v6M14 11v6" />
-                        </svg>
-                    </button>
-                </div>
+                <h3 class="b-item-title">{{ card.name }}</h3>
             </div>
 
             <div
@@ -275,41 +281,46 @@
             </div>
 
             <div class="b-item-foot">
-                <div class="b-progress-row">
-                    <div class="stage-track">
-                        <div
-                            class="stage-fill"
-                            :class="progressTone"
-                            :style="{ width: `${Math.max(4, progressPercent)}%` }"
-                        />
-                    </div>
-                    <span class="stage-pct">{{ progressPercent }}%</span>
-                </div>
-
-                <div class="b-foot-bar">
-                    <span class="b-meta">{{ metaLine }}</span>
-
+                <div class="reveal-center">
                     <button
                         type="button"
                         class="reveal-toggle-btn"
-                        :class="{ open: isExpanded }"
+                        :class="[`sp-${sectionColor}`, { open: isExpanded }]"
                         :aria-expanded="isExpanded"
+                        :aria-label="isExpanded ? 'Свернуть текст' : 'Раскрыть текст'"
+                        :title="isExpanded ? 'Свернуть' : 'Раскрыть'"
                         @click="toggleExpand"
                     >
-                        <span>{{ isExpanded ? 'Свернуть' : 'Раскрыть' }}</span>
                         <svg
-                            width="15"
-                            height="15"
+                            width="16"
+                            height="16"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
-                            stroke-width="2.5"
+                            stroke-width="2.8"
                             stroke-linecap="round"
                             stroke-linejoin="round"
                             aria-hidden="true"
                         >
                             <polyline points="6 9 12 15 18 9" />
                         </svg>
+                    </button>
+                </div>
+
+                <div class="b-foot-bottom">
+                    <span class="b-meta">{{ metaLine }}</span>
+                    <button
+                        v-if="canReviewNow"
+                        type="button"
+                        class="review-jump-btn"
+                        :title="
+                            isNewCard
+                                ? 'Перейти к изучению этой карточки'
+                                : 'Перейти к повторению этой карточки'
+                        "
+                        @click="handleGoToRepetition"
+                    >
+                        {{ isNewCard ? 'Выучить →' : 'Повторить →' }}
                     </button>
                 </div>
             </div>
@@ -363,12 +374,24 @@
         font-weight: 900;
     }
 
+    .spine-bottom {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        width: max-content;
+        max-width: 100%;
+    }
+
+    .spine-pct,
     .spine-lvl {
-        padding: 2px 5px;
+        padding: 3px 6px;
         font-family: var(--mono);
         font-size: 0.64rem;
         font-weight: 700;
-        background: rgb(0 0 0 / 16%);
+        line-height: 1.15;
+        text-align: center;
+        background: color-mix(in srgb, var(--sp-ink, currentColor) 16%, transparent);
         border-radius: 5px;
     }
 
@@ -379,17 +402,16 @@
 
     .b-item-head {
         display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 14px;
+        flex-direction: column;
+        gap: 10px;
         margin-bottom: 12px;
     }
 
-    .b-item-head-left {
+    .b-item-top-row {
         display: flex;
-        flex-direction: column;
-        gap: 8px;
-        min-width: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
     }
 
     .b-item-badges-row {
@@ -424,11 +446,6 @@
             transform 0.14s ease,
             box-shadow 0.14s ease;
         cursor: pointer;
-
-        &.is-new {
-            color: var(--sp-yellow-ink);
-            background: var(--sp-yellow);
-        }
 
         &:hover {
             box-shadow: 3px 3px 0 var(--shadow);
@@ -519,93 +536,42 @@
     .b-item-foot {
         display: flex;
         flex-direction: column;
+        align-items: center;
         gap: 10px;
         padding-top: 12px;
         border-top: 1.5px dashed rgb(128 128 128 / 28%);
     }
 
-    .b-progress-row {
+    .reveal-center {
         display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .stage-track {
-        flex: 1;
-        height: 7px;
-        background: var(--canvas);
-        border: 1.5px solid var(--border);
-        border-radius: 999px;
-        overflow: hidden;
-    }
-
-    .stage-fill {
-        height: 100%;
-        border-radius: 999px;
-        transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-
-        &.low {
-            background: var(--sp-yellow);
-        }
-
-        &.mid {
-            background: var(--sp-blue);
-        }
-
-        &.high {
-            background: var(--ok);
-        }
-    }
-
-    .stage-pct {
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 0.68rem;
-        font-weight: 700;
-        min-width: 32px;
-        text-align: right;
-    }
-
-    .b-foot-bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-    }
-
-    .b-meta {
-        color: var(--muted);
-        font-family: var(--mono);
-        font-size: 0.71rem;
-        font-weight: 700;
+        justify-content: center;
+        width: 100%;
     }
 
     .reveal-toggle-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        padding: 6px 14px;
-        color: var(--ink);
-        font-family: var(--ui);
-        font-size: 0.78rem;
-        font-weight: 600;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-        background: var(--canvas);
-        border: 1.5px solid var(--border);
-        border-radius: 999px;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 2px solid var(--border);
+        border-radius: 50%;
+        box-shadow: 2px 2px 0 var(--shadow);
         transition:
-            background-color 0.16s ease,
-            color 0.16s ease,
-            transform 0.14s ease;
+            transform 0.14s ease,
+            box-shadow 0.14s ease,
+            opacity 0.14s ease;
         cursor: pointer;
 
         &:hover {
-            color: var(--on-accent-3);
-            background: var(--accent-3);
-            transform: translateY(-1px);
+            box-shadow: 3px 3px 0 var(--shadow);
+            transform: translate(-1px, -1px);
+        }
+
+        &:active {
+            box-shadow: 1px 1px 0 var(--shadow);
+            transform: translate(1px, 1px);
         }
 
         svg {
@@ -617,17 +583,44 @@
         }
     }
 
+    .b-foot-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 32px;
+    }
+
+    .b-meta {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.71rem;
+        font-weight: 700;
+    }
+
     @media (max-width: 768px) {
         .b-item {
-            grid-template-columns: 36px 1fr;
+            grid-template-columns: 44px 1fr;
+        }
+
+        .b-item-spine {
+            padding: 12px 3px;
         }
 
         .b-item-main {
-            padding: 14px 14px;
+            padding: 14px;
         }
 
         .spine-num {
-            font-size: 0.8rem;
+            font-size: 0.82rem;
+        }
+
+        .spine-pct,
+        .spine-lvl {
+            padding: 2px 4px;
+            font-size: 0.58rem;
         }
 
         .card-actions {

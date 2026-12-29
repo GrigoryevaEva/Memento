@@ -18,13 +18,17 @@
         triggerEl: null,
     });
 
+    const DEFAULT_SECTION_COLOR: SectionColor = SECTION_COLORS[0];
+
     const SECTION_COLOR_LABELS: Record<SectionColor, string> = {
-        purple: 'Лаймовый',
-        blue: 'Синий',
-        green: 'Изумрудный',
-        orange: 'Красный',
-        pink: 'Графитовый',
+        blue: 'Кобальт',
+        green: 'Морской тил',
+        orange: 'Мандарин',
+        purple: 'Слива',
         yellow: 'Жёлтый',
+        olive: 'Олива',
+        burgundy: 'Бордо',
+        pink: 'Графитовый',
     };
 
     const sectionStore = useSectionStore();
@@ -37,7 +41,7 @@
 
     const formData = ref<{ name: string; color: SectionColor; isHiddenFromReview: boolean }>({
         name: props.section?.name ?? '',
-        color: props.section?.color ?? SECTION_COLORS[0],
+        color: props.section?.color ?? DEFAULT_SECTION_COLOR,
         isHiddenFromReview: Boolean(props.section?.isHiddenFromReview),
     });
 
@@ -46,11 +50,15 @@
         ([type, section]) => {
             hasError.value = false;
             if (type === 'create') {
-                formData.value = { name: '', color: SECTION_COLORS[0], isHiddenFromReview: false };
+                formData.value = {
+                    name: '',
+                    color: DEFAULT_SECTION_COLOR,
+                    isHiddenFromReview: false,
+                };
             } else {
                 formData.value = {
                     name: section?.name ?? '',
-                    color: section?.color ?? SECTION_COLORS[0],
+                    color: section?.color ?? DEFAULT_SECTION_COLOR,
                     isHiddenFromReview: Boolean(section?.isHiddenFromReview),
                 };
             }
@@ -72,7 +80,7 @@
     const handleClose = () => {
         hasError.value = false;
         animateClose(() => {
-            formData.value = { name: '', color: SECTION_COLORS[0], isHiddenFromReview: false };
+            formData.value = { name: '', color: DEFAULT_SECTION_COLOR, isHiddenFromReview: false };
             props.whenClose();
         });
     };
@@ -126,11 +134,19 @@
     >
         <div
             ref="dialogRef"
-            class="dialog-box"
-            :class="{ shake: isShaking }"
+            class="dialog-box section-dialog-box"
+            :class="[`sp-${formData.color}`, { shake: isShaking }]"
         >
-            <div class="dialog-head">
-                <h2>{{ isTypeUpdate ? 'Редактировать раздел' : 'Новый раздел' }}</h2>
+            <div
+                class="dialog-head dialog-color-head"
+                :class="`sp-${formData.color}`"
+            >
+                <div class="dialog-head-titles">
+                    <span class="dialog-section-tag">
+                        {{ SECTION_COLOR_LABELS[formData.color] }}
+                    </span>
+                    <h2>{{ isTypeUpdate ? 'Редактировать раздел' : 'Новый раздел' }}</h2>
+                </div>
                 <button
                     type="button"
                     class="btn-outline close-btn"
@@ -142,6 +158,7 @@
             </div>
 
             <form
+                class="dialog-form-body"
                 novalidate
                 @submit.prevent="handleSubmit"
             >
@@ -226,8 +243,82 @@
 </template>
 
 <style scoped lang="scss">
+    .section-dialog-box {
+        padding: 0;
+        color: var(--ink);
+        background: var(--surface);
+        box-shadow: 9px 9px 0 var(--sp-bg, var(--shadow));
+        overflow-x: hidden;
+        transition: box-shadow 0.22s ease;
+    }
+
+    .dialog-color-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 0;
+        padding: 20px 28px 18px;
+        border-bottom: 4px dashed var(--border);
+        transition:
+            background-color 0.22s ease,
+            color 0.22s ease;
+    }
+
+    .dialog-head-titles {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+
+        h2 {
+            font-family: var(--display);
+            font-size: 1.26rem;
+            font-weight: 800;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+    }
+
+    .dialog-section-tag {
+        align-self: flex-start;
+        padding: 2px 8px;
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        background: color-mix(in srgb, var(--sp-ink, currentColor) 16%, transparent);
+        border-radius: 5px;
+    }
+
+    .dialog-form-body {
+        padding: 22px 28px 28px;
+    }
+
     .close-btn {
+        flex-shrink: 0;
         padding: 6px 11px;
+        color: var(--ink);
+        background: var(--surface);
+    }
+
+    @media (max-width: 768px) {
+        .section-dialog-box {
+            box-shadow: 6px 6px 0 var(--sp-bg, var(--shadow));
+        }
+
+        .dialog-color-head {
+            padding: 15px 16px 13px;
+
+            h2 {
+                font-size: 1.04rem;
+            }
+        }
+
+        .dialog-form-body {
+            padding: 16px;
+        }
     }
 
     .color-row {

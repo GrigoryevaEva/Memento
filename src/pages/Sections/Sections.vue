@@ -194,8 +194,20 @@
 
     .grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 20px;
+    }
+
+    @media (max-width: 1024px) {
+        .grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 640px) {
+        .grid {
+            grid-template-columns: 1fr;
+        }
     }
 
     .empty-box {
@@ -248,6 +260,10 @@
         .create-section-btn {
             padding: 9px 13px;
             font-size: 0.68rem;
+        }
+
+        .grid {
+            padding-bottom: 68px;
         }
     }
 </style>

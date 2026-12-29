@@ -2,7 +2,7 @@
     import { computed, nextTick, onMounted, ref, watch } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
 
-    import { HOME_PATH, REPETITION_PATH } from '@/app/routing/constants';
+    import { HOME_PATH } from '@/app/routing/constants';
 
     import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
 
@@ -38,12 +38,6 @@
         const sum = sectionCards.value.reduce((acc, card) => acc + getCardProgressPercent(card), 0);
         return Math.round(sum / sectionCards.value.length);
     });
-    const firstDueCardInSection = computed(() =>
-        sectionCards.value.find((card) => {
-            const st = cardStore.getCardStatus(card);
-            return st === 'ready' || st === 'overdue';
-        })
-    );
     const isInitialLoading = computed(
         () => authStore.isLoadingData && sectionStore.isEmpty && cardStore.isEmpty
     );
@@ -94,14 +88,6 @@
 
     const handleGoBack = () => router.push(HOME_PATH);
 
-    const handleReviewSection = () => {
-        if (!firstDueCardInSection.value) return;
-        void router.push({
-            path: REPETITION_PATH,
-            query: { cardId: firstDueCardInSection.value.id },
-        });
-    };
-
     const handleOpenCreateModal = (e?: MouseEvent) => {
         typeModal.value = 'create';
         curUpdateCard.value = null;
@@ -123,13 +109,23 @@
 <template>
     <div class="cards-page">
         <div class="cards-header">
-            <button
-                type="button"
-                class="btn-outline back-btn"
-                @click="handleGoBack"
-            >
-                ← К разделам
-            </button>
+            <div class="cards-nav-row">
+                <button
+                    type="button"
+                    class="btn-outline back-btn"
+                    @click="handleGoBack"
+                >
+                    ← К разделам
+                </button>
+                <button
+                    v-if="showHeaderCreateBtn"
+                    type="button"
+                    class="btn-block mobile-new-card-btn"
+                    @click="handleOpenCreateModal"
+                >
+                    + Новая карточка
+                </button>
+            </div>
 
             <div
                 v-if="section"
@@ -147,24 +143,21 @@
                 <div class="section-hero-body">
                     <div class="sec-bar">
                         <h1>{{ section.name }}</h1>
-                        <div class="hero-actions">
-                            <button
-                                v-if="firstDueCardInSection && !section.isHiddenFromReview"
-                                type="button"
-                                class="btn-review-section"
-                                @click="handleReviewSection"
-                            >
-                                Повторить →
-                            </button>
-                            <button
-                                v-if="showHeaderCreateBtn"
-                                type="button"
-                                class="btn-block new-card-btn"
-                                @click="handleOpenCreateModal"
-                            >
-                                + Новая карточка
-                            </button>
-                        </div>
+                        <span
+                            v-if="sectionCards.length > 0"
+                            class="mastery-pct mobile-mastery-pct"
+                            :title="`Средний прогресс освоения раздела: ${sectionMasteryPercent}%`"
+                        >
+                            {{ sectionMasteryPercent }}%
+                        </span>
+                        <button
+                            v-if="showHeaderCreateBtn"
+                            type="button"
+                            class="btn-block new-card-btn"
+                            @click="handleOpenCreateModal"
+                        >
+                            + Новая карточка
+                        </button>
                     </div>
 
                     <div class="hero-bottom">
@@ -200,22 +193,13 @@
                             </template>
                         </div>
 
-                        <div
+                        <span
                             v-if="sectionCards.length > 0"
-                            class="mastery-box"
+                            class="mastery-pct desktop-mastery-pct"
                             :title="`Средний прогресс освоения раздела: ${sectionMasteryPercent}%`"
                         >
-                            <div class="mastery-label">
-                                <span>ОСВОЕНИЕ</span>
-                                <span class="mastery-pct">{{ sectionMasteryPercent }}%</span>
-                            </div>
-                            <div class="mastery-track">
-                                <div
-                                    class="mastery-fill"
-                                    :style="{ width: `${sectionMasteryPercent}%` }"
-                                />
-                            </div>
-                        </div>
+                            {{ sectionMasteryPercent }}%
+                        </span>
                     </div>
                 </div>
             </div>
@@ -304,9 +288,17 @@
 
 <style scoped lang="scss">
     .cards-page {
+        display: flex;
+        flex-direction: column;
         width: 100%;
-        max-width: 820px;
-        margin: 0 auto;
+        min-height: calc(100dvh - 300px);
+    }
+
+    .cards-page :deep(.empty-page-wrap),
+    .empty-page-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding: 16px 0;
     }
 
     .cards-header {
@@ -315,6 +307,18 @@
         align-items: flex-start;
         gap: 14px;
         margin-bottom: 24px;
+    }
+
+    .cards-nav-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+    }
+
+    .mobile-new-card-btn {
+        display: none;
     }
 
     .section-hero {
@@ -400,55 +404,19 @@
         }
     }
 
-    .hero-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .btn-review-section {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        padding: 12px 18px;
-        color: var(--sp-yellow-ink);
-        font-family: var(--ui);
-        font-size: 0.84rem;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        background: var(--sp-yellow);
-        border: 2px solid var(--border);
-        border-radius: 10px;
-        box-shadow: 4px 4px 0 var(--btn-shadow);
-        transition:
-            transform 0.14s ease,
-            box-shadow 0.14s ease;
-        cursor: pointer;
-
-        &:hover {
-            box-shadow: 6px 6px 0 var(--btn-shadow);
-            transform: translate(-2px, -2px);
-        }
-
-        &:active {
-            box-shadow: 2px 2px 0 var(--btn-shadow);
-            transform: translate(1px, 1px);
-        }
-    }
-
     .new-card-btn {
         flex-shrink: 0;
         white-space: nowrap;
     }
 
+    .mobile-mastery-pct {
+        display: none;
+    }
+
     .hero-bottom {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
+        align-items: center;
         justify-content: space-between;
         gap: 14px;
         padding-top: 14px;
@@ -467,52 +435,26 @@
         border-color: rgb(247 244 236 / 26%);
     }
 
-    .mastery-box {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        min-width: 168px;
-    }
-
-    .mastery-label {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        color: rgb(247 244 236 / 70%);
-        font-family: var(--mono);
-        font-size: 0.66rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-    }
-
     .mastery-pct {
         color: var(--accent-3);
         font-family: var(--display);
-        font-size: 0.86rem;
+        font-size: 1.15rem;
         font-weight: 900;
-    }
-
-    .mastery-track {
-        width: 100%;
-        height: 9px;
-        background: rgb(247 244 236 / 14%);
-        border: 1.5px solid rgb(247 244 236 / 32%);
-        border-radius: 999px;
-        overflow: hidden;
-    }
-
-    .mastery-fill {
-        height: 100%;
-        background: linear-gradient(90deg, var(--ok), var(--accent-3));
-        border-radius: 999px;
-        transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        line-height: 1;
+        white-space: nowrap;
     }
 
     .cards-col {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        gap: 18px;
+    }
+
+    @media (max-width: 860px) {
+        .cards-col {
+            grid-template-columns: 1fr;
+        }
     }
 
     .empty-box {
@@ -555,39 +497,88 @@
         }
 
         .section-hero {
-            grid-template-columns: 48px 1fr;
+            grid-template-columns: 1fr;
             box-shadow: 5px 5px 0 var(--sp-bg, var(--hero-shadow));
         }
 
         .section-hero-spine {
-            padding: 14px 4px;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 14px;
+            border-right: none;
+            border-bottom: 2px solid var(--border);
         }
 
         .hero-num {
-            font-size: 1.12rem;
+            font-size: 1rem;
+        }
+
+        .hero-tag {
+            font-size: 0.64rem;
+            letter-spacing: 0.12em;
+            writing-mode: horizontal-tb;
+            transform: none;
         }
 
         .section-hero-body {
-            gap: 14px;
-            padding: 16px 14px;
-        }
+            gap: 12px;
+            padding: 14px;
 
-        .sec-bar {
-            gap: 10px;
-
-            h1 {
-                font-size: clamp(1.05rem, 4.4vw, 1.35rem);
+            &::before {
+                display: none;
             }
         }
 
-        .new-card-btn,
-        .btn-review-section {
-            padding: 9px 13px;
-            font-size: 0.72rem;
+        .sec-bar {
+            flex-wrap: nowrap;
+            align-items: flex-start;
+            gap: 12px;
+
+            h1 {
+                flex: 1 1 auto;
+                font-size: clamp(1.06rem, 4.5vw, 1.32rem);
+            }
         }
 
-        .mastery-box {
-            width: 100%;
+        .desktop-mastery-pct {
+            display: none;
+        }
+
+        .mobile-mastery-pct {
+            display: inline-flex;
+            flex-shrink: 0;
+            padding-top: 2px;
+            font-size: 1.05rem;
+        }
+
+        .hero-bottom {
+            padding-top: 10px;
+        }
+
+        .hero-pills {
+            gap: 6px;
+
+            .pill {
+                padding: 4px 9px;
+                font-size: 0.72rem;
+            }
+        }
+
+        .new-card-btn {
+            display: none;
+        }
+
+        .mobile-new-card-btn {
+            display: inline-flex;
+            flex-shrink: 0;
+            padding: 9px 13px;
+            font-size: 0.72rem;
+            white-space: nowrap;
+        }
+
+        .cards-col {
+            padding-bottom: 68px;
         }
     }
 </style>

@@ -13,8 +13,9 @@
         type CardLevel,
         FIRST_LEVEL,
         getCardLevelIntervalLabel,
+        type SectionColor,
     } from '@/domain';
-    import { useCardStore } from '@/stores';
+    import { useCardStore, useSectionStore } from '@/stores';
 
     interface Props {
         sectionId: string;
@@ -29,7 +30,11 @@
     });
 
     const cardStore = useCardStore();
+    const sectionStore = useSectionStore();
     const isTypeUpdate = computed(() => props.type === 'update');
+    const curSection = computed(() => sectionStore.getSectionById(props.sectionId));
+    const sectionColor = computed<SectionColor>(() => curSection.value?.color ?? 'blue');
+    const sectionName = computed(() => curSection.value?.name ?? '');
     const dialogRef = ref<HTMLElement | null>(null);
     const nameInputRef = ref<InstanceType<typeof SpringyInput> | null>(null);
 
@@ -146,11 +151,22 @@
     >
         <div
             ref="dialogRef"
-            class="dialog-box"
-            :class="{ shake: isShaking }"
+            class="dialog-box card-dialog-box"
+            :class="[`sp-${sectionColor}`, { shake: isShaking }]"
         >
-            <div class="dialog-head">
-                <h2>{{ isTypeUpdate ? 'Редактировать карточку' : 'Новая карточка' }}</h2>
+            <div
+                class="dialog-head dialog-color-head"
+                :class="`sp-${sectionColor}`"
+            >
+                <div class="dialog-head-titles">
+                    <span
+                        v-if="sectionName"
+                        class="dialog-section-tag"
+                    >
+                        {{ sectionName }}
+                    </span>
+                    <h2>{{ isTypeUpdate ? 'Редактировать карточку' : 'Новая карточка' }}</h2>
+                </div>
                 <button
                     type="button"
                     class="btn-outline close-btn"
@@ -162,6 +178,7 @@
             </div>
 
             <form
+                class="dialog-form-body"
                 novalidate
                 @submit.prevent="handleSubmit"
             >
@@ -249,8 +266,64 @@
 </template>
 
 <style scoped lang="scss">
+    .card-dialog-box {
+        padding: 0;
+        color: var(--ink);
+        background: var(--surface);
+        box-shadow: 9px 9px 0 var(--sp-bg, var(--shadow));
+        overflow-x: hidden;
+    }
+
+    .dialog-color-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 0;
+        padding: 20px 28px 18px;
+        border-bottom: 4px dashed var(--border);
+    }
+
+    .dialog-head-titles {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+
+        h2 {
+            font-family: var(--display);
+            font-size: 1.26rem;
+            font-weight: 800;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+    }
+
+    .dialog-section-tag {
+        align-self: flex-start;
+        max-width: 100%;
+        padding: 2px 8px;
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        background: color-mix(in srgb, var(--sp-ink, currentColor) 16%, transparent);
+        border-radius: 5px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dialog-form-body {
+        padding: 22px 28px 28px;
+    }
+
     .close-btn {
+        flex-shrink: 0;
         padding: 6px 11px;
+        color: var(--ink);
+        background: var(--surface);
     }
 
     .stage-hint {
@@ -258,5 +331,23 @@
         color: var(--muted);
         font-size: 0.78rem;
         line-height: 1.4;
+    }
+
+    @media (max-width: 768px) {
+        .card-dialog-box {
+            box-shadow: 6px 6px 0 var(--sp-bg, var(--shadow));
+        }
+
+        .dialog-color-head {
+            padding: 15px 16px 13px;
+
+            h2 {
+                font-size: 1.04rem;
+            }
+        }
+
+        .dialog-form-body {
+            padding: 16px;
+        }
     }
 </style>

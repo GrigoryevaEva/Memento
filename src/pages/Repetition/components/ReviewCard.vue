@@ -359,8 +359,10 @@
         position: relative;
         z-index: 3;
         display: flex;
+        flex: 0 1 auto;
         flex-direction: column;
-        min-height: 380px;
+        min-height: min(360px, 100%);
+        max-height: 100%;
         background: var(--surface);
         border: 3px solid var(--border);
         border-radius: 18px;
@@ -377,6 +379,7 @@
 
     .rep-color-band {
         display: flex;
+        flex-shrink: 0;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
@@ -393,7 +396,7 @@
         font-family: var(--mono);
         font-size: 0.72rem;
         font-weight: 700;
-        background: rgb(0 0 0 / 16%);
+        background: color-mix(in srgb, var(--sp-ink, currentColor) 16%, transparent);
         border-radius: 8px;
     }
 
@@ -416,32 +419,42 @@
 
     .rep-poster-body {
         display: flex;
-        flex: 1;
+        flex: 1 1 auto;
         flex-direction: column;
         justify-content: space-between;
-        gap: 24px;
-        padding: 28px 34px 32px;
+        gap: 20px;
+        min-height: 0;
+        padding: 24px 34px 28px;
+        overflow: hidden;
+    }
+
+    .rep-head {
+        flex-shrink: 0;
     }
 
     .rep-q {
         font-family: var(--display);
-        font-size: clamp(1.45rem, 2.8vw, 2.15rem);
+        font-size: clamp(1.35rem, 2.6vw, 2.05rem);
         font-weight: 900;
         line-height: 1.18;
         overflow-wrap: break-word;
     }
 
     .rep-a {
+        flex: 1 1 auto;
+        min-height: 0;
         max-width: 68ch;
-        max-height: 320px;
-        padding: 6px 2px;
+        padding: 6px 4px 6px 2px;
         color: var(--ink);
         font-size: 1rem;
         line-height: 1.72;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         white-space: pre-wrap;
         overflow-wrap: break-word;
         user-select: text;
+        touch-action: pan-y;
     }
 
     .type-cursor {
@@ -501,6 +514,7 @@
 
     .rep-actions {
         display: grid;
+        flex-shrink: 0;
         grid-template-columns: 1fr 1fr;
         gap: 12px;
     }
@@ -565,20 +579,31 @@
 
     @media (max-width: 768px) {
         .rep-poster {
-            min-height: 330px;
+            min-height: min(290px, 100%);
+            max-height: 100%;
+            box-shadow: 7px 7px 0 var(--shadow);
         }
 
         .rep-color-band {
-            padding: 10px 16px;
+            padding: 9px 14px;
         }
 
         .rep-poster-body {
-            gap: 18px;
-            padding: 20px 20px 22px;
+            gap: 14px;
+            padding: 16px 18px 18px;
+        }
+
+        .rep-q {
+            font-size: clamp(1.12rem, 4.6vw, 1.45rem);
+        }
+
+        .rep-cue {
+            padding: 20px 14px;
         }
 
         .rep-actions {
             grid-template-columns: 1fr;
+            gap: 8px;
         }
     }
 </style>

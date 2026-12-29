@@ -39,7 +39,9 @@
     const isAutofilled = ref(false);
     let nextKey = 1;
 
-    const useNativeRendering = computed(() => props.type === 'password' || isAutofilled.value);
+    const useNativeRendering = computed(
+        () => props.multiline || props.type === 'password' || isAutofilled.value
+    );
 
     const toDisplayChar = (ch: string) => ch;
 

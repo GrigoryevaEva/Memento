@@ -323,10 +323,10 @@
 
 <style scoped lang="scss">
     .plan-calendar {
-        --cell-size: 12px;
-        --cell-gap: 4px;
+        --cell-size: 16px;
+        --cell-gap: 5px;
 
-        margin-bottom: 20px;
+        margin-bottom: 22px;
         background: var(--surface);
         border: 2.5px solid var(--border);
         border-radius: 16px;
@@ -355,10 +355,14 @@
             content: '';
             background: repeating-linear-gradient(
                 90deg,
-                var(--ok) 0 22px,
-                var(--sp-yellow) 22px 44px,
-                var(--accent-3) 44px 66px,
-                var(--accent-2) 66px 88px
+                var(--ok) 0 36px,
+                transparent 36px 48px,
+                var(--sp-yellow) 48px 84px,
+                transparent 84px 96px,
+                var(--accent-3) 96px 132px,
+                transparent 132px 144px,
+                var(--accent-2) 144px 180px,
+                transparent 180px 192px
             );
         }
     }
@@ -560,7 +564,19 @@
         }
     }
 
+    @media (max-width: 1024px) {
+        .plan-calendar {
+            --cell-size: 13px;
+            --cell-gap: 4px;
+        }
+    }
+
     @media (max-width: 768px) {
+        .plan-calendar {
+            --cell-size: 12px;
+            --cell-gap: 4px;
+        }
+
         .cal-scroll {
             justify-content: flex-start;
         }
