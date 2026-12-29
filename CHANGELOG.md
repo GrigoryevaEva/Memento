@@ -1,5 +1,11 @@
 # forgetting-curve-ebbinghaus
 
+## 0.2.0
+
+### Minor Changes
+
+-   6349982: Добавлены сгруппированные уведомления о повторении карточек: PWA с Web Push (включая подсказку установки на экран «Домой» для iOS) и приватная iCal (`.ics`) подписка для Apple/iOS и Google Календаря.
+
 ## 0.1.0
 
 ### Minor Changes
