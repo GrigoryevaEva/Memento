@@ -162,68 +162,67 @@
     >
         <div class="b-item-head">
             <div class="b-item-head-left">
-                <span
-                    class="pill status-pill"
-                    :class="statusClass"
-                >
-                    {{ statusText }}
-                </span>
+                <div class="b-item-badges-row">
+                    <span
+                        class="pill status-pill"
+                        :class="statusClass"
+                    >
+                        {{ statusText }}
+                    </span>
+                    <button
+                        v-if="canReviewNow"
+                        type="button"
+                        class="review-jump-btn"
+                        title="Перейти к повторению этой карточки"
+                        @click="handleGoToRepetition"
+                    >
+                        Повторить →
+                    </button>
+                </div>
                 <h3 class="b-item-title">{{ card.name }}</h3>
             </div>
 
-            <div class="b-item-head-right">
-                <div class="card-actions">
-                    <button
-                        type="button"
-                        class="icon-act"
-                        title="Редактировать карточку"
-                        aria-label="Редактировать"
-                        @click="handleEdit"
-                    >
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2.3"
-                            aria-hidden="true"
-                        >
-                            <path d="M12 20h9" />
-                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        class="icon-act del"
-                        title="Удалить карточку"
-                        aria-label="Удалить"
-                        @click="handleDelete"
-                    >
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2.3"
-                            aria-hidden="true"
-                        >
-                            <polyline points="3 6 5 6 21 6" />
-                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                            <path d="M10 11v6M14 11v6" />
-                        </svg>
-                    </button>
-                </div>
-
+            <div class="card-actions">
                 <button
-                    v-if="canReviewNow"
                     type="button"
-                    class="review-jump-btn"
-                    title="Перейти к повторению этой карточки"
-                    @click="handleGoToRepetition"
+                    class="icon-act"
+                    title="Редактировать карточку"
+                    aria-label="Редактировать"
+                    @click="handleEdit"
                 >
-                    Повторить →
+                    <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.3"
+                        aria-hidden="true"
+                    >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                </button>
+                <button
+                    type="button"
+                    class="icon-act del"
+                    title="Удалить карточку"
+                    aria-label="Удалить"
+                    @click="handleDelete"
+                >
+                    <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.3"
+                        aria-hidden="true"
+                    >
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        <path d="M10 11v6M14 11v6" />
+                    </svg>
                 </button>
             </div>
         </div>
@@ -311,11 +310,10 @@
         min-width: 0;
     }
 
-    .b-item-head-right {
+    .b-item-badges-row {
         display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        flex-shrink: 0;
+        flex-wrap: wrap;
+        align-items: center;
         gap: 8px;
     }
 
@@ -327,7 +325,7 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        padding: 5px 11px;
+        padding: 3px 10px;
         color: var(--on-accent-3);
         font-family: var(--mono);
         font-size: 0.7rem;
@@ -335,8 +333,8 @@
         text-transform: uppercase;
         white-space: nowrap;
         background: var(--accent-3);
-        border: 2px solid var(--border);
-        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        border-radius: 6px;
         box-shadow: 2px 2px 0 var(--shadow);
         transition:
             transform 0.14s ease,
