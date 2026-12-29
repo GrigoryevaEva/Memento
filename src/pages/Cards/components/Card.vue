@@ -325,16 +325,18 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        padding: 3px 10px;
+        padding: 6px 13px;
         color: var(--on-accent-3);
-        font-family: var(--mono);
-        font-size: 0.7rem;
-        font-weight: 700;
+        font-family: var(--ui);
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        line-height: 1.2;
         text-transform: uppercase;
         white-space: nowrap;
         background: var(--accent-3);
-        border: 1.5px solid var(--border);
-        border-radius: 6px;
+        border: 2px solid var(--border);
+        border-radius: 8px;
         box-shadow: 2px 2px 0 var(--shadow);
         transition:
             transform 0.14s ease,
@@ -447,12 +449,12 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        padding: 6px 16px;
+        padding: 7px 16px;
         color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.74rem;
-        font-weight: 700;
-        letter-spacing: 0.04em;
+        font-family: var(--ui);
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
         text-transform: uppercase;
         background: transparent;
         border: 1.5px solid transparent;

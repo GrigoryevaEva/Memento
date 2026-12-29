@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { computed, ref, watch } from 'vue';
+    import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
     import type { Card } from '@/domain';
     import { useCardStore } from '@/stores';
@@ -23,6 +23,66 @@
 
     const cardStore = useCardStore();
     const isTextVisible = ref(false);
+    const typedText = ref('');
+    const isTyping = ref(false);
+    let rafId: number | null = null;
+
+    const stopTyping = () => {
+        if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+        }
+        isTyping.value = false;
+    };
+
+    const startTyping = (fullText: string) => {
+        stopTyping();
+
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (
+            !fullText ||
+            prefersReducedMotion ||
+            import.meta.env.MODE === 'test' ||
+            typeof requestAnimationFrame !== 'function'
+        ) {
+            typedText.value = fullText;
+            return;
+        }
+
+        const chars = Array.from(fullText);
+        const totalChars = chars.length;
+        const duration = Math.min(850, Math.max(240, totalChars * 14));
+        const startTime = performance.now();
+
+        typedText.value = '';
+        isTyping.value = true;
+
+        const tick = (now: number) => {
+            const elapsed = now - startTime;
+            const progress = Math.min(1, elapsed / duration);
+            const eased = 1 - Math.pow(1 - progress, 1.35);
+            const nextCount = Math.max(1, Math.round(eased * totalChars));
+            typedText.value = chars.slice(0, nextCount).join('');
+
+            if (progress < 1) {
+                rafId = requestAnimationFrame(tick);
+            } else {
+                typedText.value = fullText;
+                rafId = null;
+                isTyping.value = false;
+            }
+        };
+
+        rafId = requestAnimationFrame(tick);
+    };
+
+    onBeforeUnmount(() => {
+        stopTyping();
+    });
 
     // Touch & pointer horizontal swipe state for navigating cards
     const isDragging = ref(false);
@@ -35,6 +95,8 @@
     watch(
         () => props.card.id,
         () => {
+            stopTyping();
+            typedText.value = '';
             isTextVisible.value = false;
             isDragging.value = false;
             dragX.value = 0;
@@ -150,6 +212,7 @@
 
     const handleCheckText = () => {
         isTextVisible.value = true;
+        startTyping(props.card.text);
     };
 
     const handleRemember = () => {
@@ -196,7 +259,12 @@
                 key="answer"
                 class="rep-a"
             >
-                {{ card.text }}
+                <span>{{ typedText }}</span>
+                <span
+                    v-if="isTyping"
+                    class="type-cursor"
+                    aria-hidden="true"
+                />
             </div>
             <div
                 v-else
@@ -294,16 +362,38 @@
     }
 
     .rep-a {
+        max-width: 68ch;
         max-height: 320px;
-        padding: 18px 20px;
-        line-height: 1.68;
-        background: var(--canvas);
-        border: 2px solid var(--border);
-        border-radius: 12px;
+        padding: 6px 2px;
+        color: var(--ink);
+        font-size: 1rem;
+        line-height: 1.72;
         overflow-y: auto;
         white-space: pre-wrap;
         overflow-wrap: break-word;
         user-select: text;
+    }
+
+    .type-cursor {
+        display: inline-block;
+        width: 2px;
+        height: 1.05em;
+        margin-left: 2px;
+        vertical-align: -0.14em;
+        background: var(--accent-2);
+        animation: cursor-blink 0.65s steps(1) infinite;
+    }
+
+    @keyframes cursor-blink {
+        0%,
+        50% {
+            opacity: 1;
+        }
+
+        51%,
+        100% {
+            opacity: 0;
+        }
     }
 
     .rep-cue {

@@ -427,8 +427,8 @@
     .issue-tag {
         padding: 5px 11px;
         color: var(--on-accent-3);
-        font-family: var(--mono);
-        font-size: 0.68rem;
+        font-family: var(--ui);
+        font-size: 0.74rem;
         font-weight: 700;
         text-transform: uppercase;
         background: var(--accent-3);
@@ -514,9 +514,9 @@
         gap: 8px;
         padding: 7px 13px;
         color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.73rem;
-        font-weight: 700;
+        font-family: var(--ui);
+        font-size: 0.8rem;
+        font-weight: 600;
         background: var(--canvas);
         border: 2px solid var(--border);
         border-radius: 999px;
@@ -623,9 +623,9 @@
         height: 36px;
         padding: 0 12px;
         color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.72rem;
-        font-weight: 700;
+        font-family: var(--ui);
+        font-size: 0.78rem;
+        font-weight: 600;
         background: var(--surface);
         border: 2px solid var(--border);
         border-radius: 999px;

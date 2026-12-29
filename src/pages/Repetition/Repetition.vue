@@ -511,11 +511,11 @@
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        padding: 9px 15px;
+        padding: 9px 16px;
         color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.75rem;
-        font-weight: 700;
+        font-family: var(--ui);
+        font-size: 0.84rem;
+        font-weight: 600;
         background: var(--surface);
         border: 2px solid var(--border);
         border-radius: 999px;

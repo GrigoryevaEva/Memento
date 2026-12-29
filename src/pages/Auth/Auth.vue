@@ -569,9 +569,9 @@
         z-index: 1;
         padding: 10px;
         color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.76rem;
-        font-weight: 700;
+        font-family: var(--ui);
+        font-size: 0.82rem;
+        font-weight: 600;
         text-transform: uppercase;
         background: transparent;
         border: none;
