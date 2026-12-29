@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { computed, ref, watch } from 'vue';
+    import { computed, onBeforeUnmount, ref, watch } from 'vue';
     import { useRouter } from 'vue-router';
 
     import { REPETITION_PATH } from '@/app/routing/constants';
@@ -28,15 +28,83 @@
     const cardStore = useCardStore();
     const router = useRouter();
     const isExpanded = ref(props.initialExpanded);
+    const typedText = ref(props.initialExpanded ? props.card.text : '');
+    const isTyping = ref(false);
+    let rafId: number | null = null;
+
+    const stopTyping = () => {
+        if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+        }
+        isTyping.value = false;
+    };
+
+    const startTyping = (fullText: string) => {
+        stopTyping();
+
+        const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (!fullText || prefersReducedMotion || typeof requestAnimationFrame !== 'function') {
+            typedText.value = fullText;
+            return;
+        }
+
+        const chars = Array.from(fullText);
+        const totalChars = chars.length;
+        // Adaptive duration: crisp for short notes (~240ms), brisk cap for long texts (~850ms)
+        const duration = Math.min(850, Math.max(240, totalChars * 14));
+        const startTime = performance.now();
+
+        typedText.value = '';
+        isTyping.value = true;
+
+        const tick = (now: number) => {
+            const elapsed = now - startTime;
+            const progress = Math.min(1, elapsed / duration);
+            // Slight ease-out so the tail finishes smoothly
+            const eased = 1 - Math.pow(1 - progress, 1.35);
+            const nextCount = Math.max(1, Math.round(eased * totalChars));
+            typedText.value = chars.slice(0, nextCount).join('');
+
+            if (progress < 1) {
+                rafId = requestAnimationFrame(tick);
+            } else {
+                typedText.value = fullText;
+                rafId = null;
+                isTyping.value = false;
+            }
+        };
+
+        rafId = requestAnimationFrame(tick);
+    };
 
     watch(
         () => props.initialExpanded,
         (val) => {
-            if (val) {
+            if (val && !isExpanded.value) {
                 isExpanded.value = true;
+                startTyping(props.card.text);
             }
         }
     );
+
+    watch(
+        () => props.card.text,
+        (newText) => {
+            if (isExpanded.value) {
+                stopTyping();
+                typedText.value = newText;
+            }
+        }
+    );
+
+    onBeforeUnmount(() => {
+        stopTyping();
+    });
 
     const status = computed(() => cardStore.getCardStatus(props.card));
     const canReviewNow = computed(() => status.value === 'ready' || status.value === 'overdue');
@@ -62,20 +130,13 @@
         return `ЭТАП ${level}/${LAST_LEVEL} · ${percent}% · СОЗДАНА ${created} · ЗАБЫТА ${props.card.forgetCount}×`;
     });
 
-    /**
-     * Split card text into streaming chunks (preserving line breaks)
-     * for the Copy Stream staggered blur-in/slide-in effect.
-     */
-    const streamLines = computed(() => {
-        const raw = props.card.text ?? '';
-        return raw.split('\n').map((line, lineIdx) => ({
-            id: lineIdx,
-            chunks: line.length ? line.split(/(\s+)/).filter(Boolean) : ['\u00A0'],
-        }));
-    });
-
     const toggleExpand = () => {
         isExpanded.value = !isExpanded.value;
+        if (isExpanded.value) {
+            startTyping(props.card.text);
+        } else {
+            stopTyping();
+        }
     };
 
     const handleEdit = (e: MouseEvent) => {
@@ -101,135 +162,115 @@
     >
         <div class="b-item-head">
             <div class="b-item-head-left">
-                <div class="b-item-badges-row">
-                    <span
-                        class="pill status-pill"
-                        :class="statusClass"
-                    >
-                        {{ statusText }}
-                    </span>
-                    <button
-                        v-if="canReviewNow"
-                        type="button"
-                        class="review-jump-btn"
-                        title="Перейти к повторению этой карточки"
-                        @click="handleGoToRepetition"
-                    >
-                        Повторить →
-                    </button>
-                </div>
+                <span
+                    class="pill status-pill"
+                    :class="statusClass"
+                >
+                    {{ statusText }}
+                </span>
                 <h3 class="b-item-title">{{ card.name }}</h3>
             </div>
 
-            <div class="card-actions">
-                <button
-                    type="button"
-                    class="icon-act"
-                    title="Редактировать карточку"
-                    aria-label="Редактировать"
-                    @click="handleEdit"
-                >
-                    <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.3"
-                        aria-hidden="true"
+            <div class="b-item-head-right">
+                <div class="card-actions">
+                    <button
+                        type="button"
+                        class="icon-act"
+                        title="Редактировать карточку"
+                        aria-label="Редактировать"
+                        @click="handleEdit"
                     >
-                        <path d="M12 20h9" />
-                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                    </svg>
-                </button>
-                <button
-                    type="button"
-                    class="icon-act del"
-                    title="Удалить карточку"
-                    aria-label="Удалить"
-                    @click="handleDelete"
-                >
-                    <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.3"
-                        aria-hidden="true"
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.3"
+                            aria-hidden="true"
+                        >
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        class="icon-act del"
+                        title="Удалить карточку"
+                        aria-label="Удалить"
+                        @click="handleDelete"
                     >
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                        <path d="M10 11v6M14 11v6" />
-                    </svg>
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.3"
+                            aria-hidden="true"
+                        >
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6M14 11v6" />
+                        </svg>
+                    </button>
+                </div>
+
+                <button
+                    v-if="canReviewNow"
+                    type="button"
+                    class="review-jump-btn"
+                    title="Перейти к повторению этой карточки"
+                    @click="handleGoToRepetition"
+                >
+                    Повторить →
                 </button>
             </div>
         </div>
 
         <div
-            class="stream-collapse"
+            class="type-collapse"
             :class="{ open: isExpanded }"
             :aria-hidden="!isExpanded"
         >
-            <div class="stream-inner">
-                <div class="stream-sheet">
-                    <div
-                        class="stream-rail"
+            <div class="type-inner">
+                <div class="type-body">
+                    <span>{{ typedText }}</span>
+                    <span
+                        v-if="isTyping"
+                        class="type-cursor"
                         aria-hidden="true"
                     />
-                    <div class="stream-body">
-                        <div
-                            v-for="line in streamLines"
-                            :key="line.id"
-                            class="stream-line"
-                        >
-                            <span
-                                v-for="(chunk, chunkIdx) in line.chunks"
-                                :key="`${line.id}-${chunkIdx}`"
-                                class="stream-token"
-                                :style="{
-                                    '--stream-delay': `${Math.min((line.id * 6 + chunkIdx) * 18, 360)}ms`,
-                                }"
-                                v-text="chunk"
-                            />
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
 
         <div class="b-item-foot">
-            <span class="b-meta">{{ metaLine }}</span>
-            <button
-                type="button"
-                class="stream-trigger"
-                :class="{ open: isExpanded }"
-                :aria-expanded="isExpanded"
-                @click="toggleExpand"
-            >
-                <span
-                    class="stream-dot"
-                    aria-hidden="true"
-                />
-                <span>{{ isExpanded ? 'Свернуть конспект' : 'Читать конспект' }}</span>
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.4"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
+            <div class="reveal-center">
+                <button
+                    type="button"
+                    class="reveal-toggle-btn"
+                    :class="{ open: isExpanded }"
+                    :aria-expanded="isExpanded"
+                    @click="toggleExpand"
                 >
-                    <path d="M5 12h14" />
-                    <path
-                        class="arrow-head"
-                        d="m13 6 6 6-6 6"
-                    />
-                </svg>
-            </button>
+                    <span>{{ isExpanded ? 'Свернуть' : 'Раскрыть' }}</span>
+                    <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                </button>
+            </div>
+            <span class="b-meta">{{ metaLine }}</span>
         </div>
     </article>
 </template>
@@ -259,7 +300,7 @@
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
-        gap: 12px;
+        gap: 14px;
         margin-bottom: 12px;
     }
 
@@ -270,10 +311,11 @@
         min-width: 0;
     }
 
-    .b-item-badges-row {
+    .b-item-head-right {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        flex-direction: column;
+        align-items: flex-end;
+        flex-shrink: 0;
         gap: 8px;
     }
 
@@ -285,27 +327,30 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        padding: 3px 10px;
-        color: var(--ink);
+        padding: 5px 11px;
+        color: var(--on-accent-3);
         font-family: var(--mono);
-        font-size: 0.68rem;
+        font-size: 0.7rem;
         font-weight: 700;
         text-transform: uppercase;
-        background: var(--canvas);
-        border: 1.5px solid var(--border);
-        border-radius: 6px;
+        white-space: nowrap;
+        background: var(--accent-3);
+        border: 2px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 2px 2px 0 var(--shadow);
         transition:
-            background-color 0.15s ease,
-            color 0.15s ease,
             transform 0.14s ease,
             box-shadow 0.14s ease;
         cursor: pointer;
 
         &:hover {
-            color: var(--on-accent-3);
-            background: var(--accent-3);
-            box-shadow: 2px 2px 0 var(--shadow);
+            box-shadow: 3px 3px 0 var(--shadow);
             transform: translate(-1px, -1px);
+        }
+
+        &:active {
+            box-shadow: 1px 1px 0 var(--shadow);
+            transform: translate(1px, 1px);
         }
     }
 
@@ -330,172 +375,121 @@
         opacity: 1;
     }
 
-    /* Copy Stream editorial reveal (no boxy border/background) */
-    .stream-collapse {
+    /* Typewriter reveal */
+    .type-collapse {
         display: grid;
         grid-template-rows: 0fr;
         margin-bottom: 0;
         opacity: 0;
         transition:
-            grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-            opacity 0.28s ease,
-            margin-bottom 0.36s ease;
+            grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 0.24s ease,
+            margin-bottom 0.32s ease;
 
         &.open {
             grid-template-rows: 1fr;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             opacity: 1;
         }
     }
 
-    .stream-inner {
+    .type-inner {
         overflow: hidden;
     }
 
-    .stream-sheet {
-        position: relative;
-        display: flex;
-        gap: 16px;
-        padding: 8px 4px 10px 0;
-    }
-
-    .stream-rail {
-        flex-shrink: 0;
-        width: 3px;
-        background: linear-gradient(180deg, var(--accent-3) 0%, var(--accent-2) 100%);
-        border-radius: 999px;
-        transform: scaleY(0);
-        transform-origin: top center;
-        transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .stream-collapse.open .stream-rail {
-        transform: scaleY(1);
-    }
-
-    .stream-body {
-        flex: 1;
-        min-width: 0;
+    .type-body {
         max-width: 68ch;
+        padding: 6px 2px 8px;
         color: var(--ink);
         font-size: 0.96rem;
         line-height: 1.72;
+        white-space: pre-wrap;
         overflow-wrap: break-word;
     }
 
-    .stream-line {
-        min-height: 1.4em;
+    .type-cursor {
+        display: inline-block;
+        width: 2px;
+        height: 1.05em;
+        margin-left: 2px;
+        vertical-align: -0.14em;
+        background: var(--accent-2);
+        animation: cursor-blink 0.65s steps(1) infinite;
     }
 
-    .stream-token {
-        display: inline;
-        opacity: 0;
-        filter: blur(5px);
-        transition:
-            opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1) var(--stream-delay, 0ms),
-            filter 0.36s cubic-bezier(0.22, 1, 0.36, 1) var(--stream-delay, 0ms);
-    }
+    @keyframes cursor-blink {
+        0%,
+        50% {
+            opacity: 1;
+        }
 
-    .stream-collapse.open .stream-token {
-        opacity: 1;
-        filter: blur(0);
+        51%,
+        100% {
+            opacity: 0;
+        }
     }
 
     .b-item-foot {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding-top: 12px;
+        gap: 10px;
+        padding-top: 10px;
         border-top: 1.5px dashed rgb(128 128 128 / 28%);
     }
 
+    .reveal-center {
+        display: flex;
+        justify-content: center;
+        width: 100%;
+    }
+
+    .reveal-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 6px 16px;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        background: transparent;
+        border: 1.5px solid transparent;
+        border-radius: 999px;
+        transition:
+            background-color 0.16s ease,
+            border-color 0.16s ease,
+            transform 0.14s ease;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--surface-soft);
+            border-color: var(--border);
+        }
+
+        svg {
+            transition: transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1);
+        }
+
+        &.open svg {
+            transform: rotate(180deg);
+        }
+    }
+
     .b-meta {
+        align-self: flex-start;
         color: var(--muted);
         font-family: var(--mono);
         font-size: 0.71rem;
         font-weight: 700;
     }
 
-    .stream-trigger {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 7px 14px;
-        color: var(--ink);
-        font-family: var(--mono);
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-        background: transparent;
-        border: 1.5px solid transparent;
-        border-radius: 999px;
-        transition:
-            background-color 0.2s ease,
-            color 0.2s ease,
-            border-color 0.2s ease,
-            transform 0.16s ease;
-        cursor: pointer;
-
-        &:hover {
-            background: var(--surface-soft);
-            border-color: var(--border);
-            transform: translateY(-1px);
-        }
-
-        svg {
-            transition: transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1);
-        }
-
-        &.open {
-            color: var(--on-accent-3);
-            background: var(--accent-3);
-            border-color: var(--border);
-
-            .stream-dot {
-                background: var(--accent-2);
-                transform: scale(1.25);
-            }
-
-            svg {
-                transform: rotate(90deg);
-            }
-        }
-    }
-
-    .stream-dot {
-        width: 7px;
-        height: 7px;
-        background: var(--accent-3);
-        border: 1.5px solid var(--border);
-        border-radius: 50%;
-        transition:
-            background-color 0.2s ease,
-            transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
     @media (max-width: 768px) {
         .card-actions {
             opacity: 1;
-        }
-
-        .b-item-foot {
-            flex-direction: column-reverse;
-            align-items: stretch;
-            gap: 10px;
-        }
-
-        .stream-trigger {
-            align-self: flex-end;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .stream-token {
-            filter: none;
-            transition: opacity 0.15s ease;
         }
     }
 </style>
