@@ -336,6 +336,7 @@
         border: 2.5px solid var(--border);
         border-radius: var(--radius);
         box-shadow: 5px 5px 0 var(--shadow);
+        scroll-margin-top: 96px;
         overflow: hidden;
         transition:
             box-shadow 0.22s ease,

@@ -489,11 +489,22 @@
             flex: 1 0 auto;
             flex-direction: column;
             min-height: 100%;
-            padding-top: 14px;
+            padding-top: 10px;
+        }
+
+        .cards-header {
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .cards-page :deep(.empty-page-wrap),
+        .empty-page-wrap {
+            padding: 6px 0;
         }
 
         .empty-box {
-            padding: 28px 18px;
+            gap: 10px;
+            padding: 20px 16px;
         }
 
         .section-hero {

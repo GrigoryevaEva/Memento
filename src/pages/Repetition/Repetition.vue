@@ -826,15 +826,15 @@
         }
 
         .deck-edge-arrow {
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
 
             &.prev-card-btn {
-                left: -8px;
+                left: -12px;
             }
 
             &.next-card-btn {
-                right: -8px;
+                right: -12px;
             }
         }
     }

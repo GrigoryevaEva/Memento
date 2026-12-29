@@ -261,7 +261,9 @@
             </span>
 
             <div class="band-level">
-                <span class="band-level-text">ЭТАП {{ card.repeatInfo.level }}/{{ LAST_LEVEL }}</span>
+                <span class="band-level-text">
+                    ЭТАП {{ card.repeatInfo.level }}/{{ LAST_LEVEL }}
+                </span>
                 <span
                     class="level-ticks"
                     aria-hidden="true"
@@ -590,7 +592,7 @@
 
         .rep-poster-body {
             gap: 14px;
-            padding: 16px 18px 18px;
+            padding: 16px 30px 18px;
         }
 
         .rep-q {
