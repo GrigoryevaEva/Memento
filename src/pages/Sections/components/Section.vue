@@ -382,6 +382,7 @@
         .bau-title {
             grid-column: 1;
             grid-row: 1;
+            -webkit-line-clamp: 3;
         }
 
         .pill-row {
