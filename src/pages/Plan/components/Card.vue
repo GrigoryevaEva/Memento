@@ -17,7 +17,11 @@
     const sectionStore = useSectionStore();
     const router = useRouter();
 
-    const handleTransferToCards = () => router.push(CARDS_PATH(props.card.sectionId));
+    const handleTransferToCards = () =>
+        router.push({
+            path: CARDS_PATH(props.card.sectionId),
+            query: { openCard: props.card.id },
+        });
 
     const status = computed(() => cardStore.getCardStatus(props.card));
     const statusClass = computed(() => {

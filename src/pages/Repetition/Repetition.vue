@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { computed, ref, watch } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { useRouter } from 'vue-router';
 
     import { HOME_PATH } from '@/app/routing/constants';
@@ -10,26 +10,25 @@
     import ProgressBar from './components/ProgressBar.vue';
     import ReviewCard from './components/ReviewCard.vue';
 
-    type SwipeDirection = 'swipe-right' | 'swipe-left' | 'swipe-up';
+    type CardTransition = 'swipe-right' | 'swipe-left' | 'swipe-up' | 'nav-prev';
 
     const sectionStore = useSectionStore();
     const cardStore = useCardStore();
     const router = useRouter();
 
     const sessionQueue = ref<string[]>([]);
-    const skippedIds = ref<Set<string>>(new Set());
+    const currentIndex = ref(0);
     const hideNewCards = ref(false);
     const initialTotal = ref(0);
     const completedCount = ref(0);
     const sessionInitialized = ref(false);
     const reviewStepKey = ref(0);
     const isAdvancing = ref(false);
-    const exitDirection = ref<SwipeDirection>('swipe-right');
+    const exitDirection = ref<CardTransition>('swipe-right');
 
     const activeQueueCards = computed<Card[]>(() => {
         const result: Card[] = [];
         for (const id of sessionQueue.value) {
-            if (skippedIds.value.has(id)) continue;
             const found = cardStore.getCardById(id);
             if (!found) continue;
             if (hideNewCards.value && found.repeatInfo.level === FIRST_LEVEL) continue;
@@ -38,10 +37,20 @@
         return result;
     });
 
+    watch(
+        () => activeQueueCards.value.length,
+        (len) => {
+            if (len === 0) {
+                currentIndex.value = 0;
+            } else if (currentIndex.value >= len) {
+                currentIndex.value = len - 1;
+            }
+        }
+    );
+
     const newCardsInSessionCount = computed(() => {
         let count = 0;
         for (const id of sessionQueue.value) {
-            if (skippedIds.value.has(id)) continue;
             const found = cardStore.getCardById(id);
             if (found && found.repeatInfo.level === FIRST_LEVEL) {
                 count += 1;
@@ -51,7 +60,10 @@
     });
 
     const currentCard = computed<Card | null>(() => {
-        const head = activeQueueCards.value[0];
+        const list = activeQueueCards.value;
+        if (!list.length) return null;
+        const safeIdx = Math.min(Math.max(0, currentIndex.value), list.length - 1);
+        const head = list[safeIdx];
         if (!head) return null;
         return {
             ...head,
@@ -63,10 +75,12 @@
         Math.min(2, Math.max(0, activeQueueCards.value.length - 1))
     );
 
+    const canNavigate = computed(() => activeQueueCards.value.length > 1);
+
     const effectiveTotal = computed(() =>
         Math.max(
             completedCount.value + activeQueueCards.value.length,
-            initialTotal.value > 0 && !hideNewCards.value && skippedIds.value.size === 0
+            initialTotal.value > 0 && !hideNewCards.value
                 ? initialTotal.value
                 : completedCount.value + activeQueueCards.value.length
         )
@@ -76,6 +90,7 @@
         const due = cardStore.dueCards;
         if (due.length === 0) return;
         sessionQueue.value = due.map((card) => card.id);
+        currentIndex.value = 0;
         initialTotal.value = due.length;
         completedCount.value = 0;
         sessionInitialized.value = true;
@@ -97,11 +112,28 @@
             : ''
     );
 
-    const currentStep = computed(() =>
-        Math.min(completedCount.value + 1, Math.max(1, effectiveTotal.value))
-    );
+    const queuePositionLabel = computed(() => {
+        const len = activeQueueCards.value.length;
+        if (len === 0) return '0 / 0';
+        return `${currentIndex.value + 1} / ${len}`;
+    });
 
     const handleGoHome = () => router.push(HOME_PATH);
+
+    const handleNextCard = () => {
+        if (isAdvancing.value || activeQueueCards.value.length <= 1) return;
+        exitDirection.value = 'swipe-up';
+        currentIndex.value = (currentIndex.value + 1) % activeQueueCards.value.length;
+        reviewStepKey.value += 1;
+    };
+
+    const handlePrevCard = () => {
+        if (isAdvancing.value || activeQueueCards.value.length <= 1) return;
+        exitDirection.value = 'nav-prev';
+        const len = activeQueueCards.value.length;
+        currentIndex.value = (currentIndex.value - 1 + len) % len;
+        reviewStepKey.value += 1;
+    };
 
     const handleRemember = async (card: Card) => {
         if (isAdvancing.value) return;
@@ -113,6 +145,10 @@
 
             sessionQueue.value = sessionQueue.value.filter((id) => id !== card.id);
             completedCount.value += 1;
+            const nextLen = activeQueueCards.value.length;
+            if (nextLen > 0 && currentIndex.value >= nextLen) {
+                currentIndex.value = 0;
+            }
             reviewStepKey.value += 1;
         } finally {
             isAdvancing.value = false;
@@ -134,25 +170,37 @@
                 sessionQueue.value = remaining;
                 completedCount.value += 1;
             }
+            const nextLen = activeQueueCards.value.length;
+            if (nextLen > 0 && currentIndex.value >= nextLen) {
+                currentIndex.value = 0;
+            }
             reviewStepKey.value += 1;
         } finally {
             isAdvancing.value = false;
         }
     };
 
-    const handleSkip = (card: Card) => {
-        if (isAdvancing.value) return;
-        exitDirection.value = 'swipe-up';
-        const nextSkipped = new Set(skippedIds.value);
-        nextSkipped.add(card.id);
-        skippedIds.value = nextSkipped;
-        reviewStepKey.value += 1;
+    const handleKeydown = (e: KeyboardEvent) => {
+        if (
+            e.target instanceof HTMLElement &&
+            e.target.closest('input, textarea, [contenteditable]')
+        ) {
+            return;
+        }
+        if (e.key === 'ArrowRight') {
+            handleNextCard();
+        } else if (e.key === 'ArrowLeft') {
+            handlePrevCard();
+        }
     };
 
-    const handleRestoreSkipped = () => {
-        skippedIds.value = new Set();
-        reviewStepKey.value += 1;
-    };
+    onMounted(() => {
+        window.addEventListener('keydown', handleKeydown);
+    });
+
+    onBeforeUnmount(() => {
+        window.removeEventListener('keydown', handleKeydown);
+    });
 </script>
 
 <template>
@@ -163,7 +211,7 @@
         >
             <div class="rep-meta-bar">
                 <span class="rep-section-label"> РАЗДЕЛ «{{ curSectionName.toUpperCase() }}» </span>
-                <span class="rep-step">{{ currentStep }} / {{ effectiveTotal }}</span>
+                <span class="rep-step"> ПРОЙДЕНО {{ completedCount }} / {{ effectiveTotal }} </span>
             </div>
 
             <ProgressBar
@@ -191,14 +239,43 @@
                         :key="`${currentCard.id}-${reviewStepKey}`"
                         :card="currentCard"
                         :disabled="cardStore.isSubmitting || isAdvancing"
+                        :can-navigate="canNavigate"
                         :when-remember="handleRemember"
                         :when-forget="handleForget"
-                        :when-skip="handleSkip"
+                        :when-next="handleNextCard"
                     />
                 </Transition>
             </div>
 
             <div class="rep-footer-controls">
+                <div
+                    v-if="canNavigate"
+                    class="queue-nav"
+                    aria-label="Перемещение по очереди карточек"
+                >
+                    <button
+                        type="button"
+                        class="nav-arrow-btn prev-card-btn"
+                        title="Предыдущая карточка (←)"
+                        aria-label="Предыдущая карточка"
+                        :disabled="cardStore.isSubmitting || isAdvancing"
+                        @click="handlePrevCard"
+                    >
+                        ←
+                    </button>
+                    <span class="queue-pos">{{ queuePositionLabel }}</span>
+                    <button
+                        type="button"
+                        class="nav-arrow-btn next-card-btn"
+                        title="Следующая карточка (→)"
+                        aria-label="Следующая карточка"
+                        :disabled="cardStore.isSubmitting || isAdvancing"
+                        @click="handleNextCard"
+                    >
+                        →
+                    </button>
+                </div>
+
                 <label class="hide-new-toggle">
                     <input
                         v-model="hideNewCards"
@@ -233,9 +310,6 @@
                     Остались только новые карточки ({{ newCardsInSessionCount }}), которые сейчас
                     скрыты фильтром.
                 </p>
-                <p v-else-if="skippedIds.size > 0">
-                    Вы пропустили карточек в этой сессии: {{ skippedIds.size }}.
-                </p>
                 <p v-else>На данный момент нет карточек для повторения.</p>
 
                 <div class="empty-actions">
@@ -246,14 +320,6 @@
                         @click="hideNewCards = false"
                     >
                         Показать новые карточки
-                    </button>
-                    <button
-                        v-if="skippedIds.size > 0"
-                        type="button"
-                        class="btn-outline"
-                        @click="handleRestoreSkipped"
-                    >
-                        Вернуть пропущенные ({{ skippedIds.size }})
                     </button>
                     <button
                         type="button"
@@ -338,8 +404,61 @@
 
     .rep-footer-controls {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         justify-content: center;
+        gap: 12px;
         margin-top: 18px;
+    }
+
+    .queue-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 6px;
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+        box-shadow: 3px 3px 0 var(--shadow);
+    }
+
+    .nav-arrow-btn {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 0.9rem;
+        font-weight: 700;
+        background: var(--canvas);
+        border: 1.5px solid var(--border);
+        border-radius: 50%;
+        transition:
+            background-color 0.14s ease,
+            color 0.14s ease,
+            transform 0.14s ease;
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+            color: var(--on-accent-3);
+            background: var(--accent-3);
+            transform: scale(1.06);
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
+
+    .queue-pos {
+        min-width: 48px;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-align: center;
     }
 
     .hide-new-toggle {
@@ -464,7 +583,8 @@
     /* Swipe Deck transitions */
     .swipe-right-enter-active,
     .swipe-left-enter-active,
-    .swipe-up-enter-active {
+    .swipe-up-enter-active,
+    .nav-prev-enter-active {
         transition:
             opacity 0.28s ease,
             transform 0.34s cubic-bezier(0.22, 1.18, 0.36, 1);
@@ -472,10 +592,11 @@
 
     .swipe-right-leave-active,
     .swipe-left-leave-active,
-    .swipe-up-leave-active {
+    .swipe-up-leave-active,
+    .nav-prev-leave-active {
         transition:
-            opacity 0.24s ease-in,
-            transform 0.28s cubic-bezier(0.4, 0, 0.85, 0.25);
+            opacity 0.22s ease-in,
+            transform 0.26s cubic-bezier(0.4, 0, 0.85, 0.25);
         pointer-events: none;
     }
 
@@ -484,6 +605,11 @@
     .swipe-up-enter-from {
         opacity: 0;
         transform: translateY(14px) scale(0.96);
+    }
+
+    .nav-prev-enter-from {
+        opacity: 0;
+        transform: translate3d(-48px, 6px, 0) scale(0.97);
     }
 
     .swipe-right-leave-to {
@@ -498,7 +624,12 @@
 
     .swipe-up-leave-to {
         opacity: 0;
-        transform: translate3d(0, -95%, 0) rotate(5deg) scale(0.92);
+        transform: translate3d(0, -85%, 0) rotate(4deg) scale(0.93);
+    }
+
+    .nav-prev-leave-to {
+        opacity: 0;
+        transform: translate3d(48px, 6px, 0) scale(0.96);
     }
 
     @media (max-width: 768px) {

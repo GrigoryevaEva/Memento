@@ -7,14 +7,16 @@
     interface Props {
         card: Card;
         disabled?: boolean;
+        canNavigate?: boolean;
         whenRemember: (card: Card) => void;
         whenForget: (card: Card) => void;
-        whenSkip?: (card: Card) => void;
+        whenNext?: () => void;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         disabled: false,
-        whenSkip: undefined,
+        canNavigate: false,
+        whenNext: undefined,
     });
 
     const cardStore = useCardStore();
@@ -49,14 +51,15 @@
         if (!isDragging.value) return null;
         if (dragX.value > 55) return 'remember';
         if (dragX.value < -55) return 'forget';
-        if (dragY.value < -65 && Math.abs(dragX.value) < 60 && props.whenSkip) return 'skip';
+        if (dragY.value < -65 && Math.abs(dragX.value) < 60 && props.canNavigate && props.whenNext)
+            return 'skip';
         return null;
     });
 
     const swipeHintLabel = computed(() => {
         if (swipeHint.value === 'remember') return 'ПОМНЮ ✓';
         if (swipeHint.value === 'forget') return 'ПОВТОРИТЬ ✕';
-        if (swipeHint.value === 'skip') return 'ПРОПУСТИТЬ ↷';
+        if (swipeHint.value === 'skip') return 'ПОЗЖЕ ↷';
         return '';
     });
 
@@ -101,8 +104,8 @@
             props.whenRemember(props.card);
         } else if (dx < -95) {
             props.whenForget(props.card);
-        } else if (dy < -90 && Math.abs(dx) < 70 && props.whenSkip) {
-            props.whenSkip(props.card);
+        } else if (dy < -90 && Math.abs(dx) < 70 && props.canNavigate && props.whenNext) {
+            props.whenNext();
         }
     };
 
@@ -118,8 +121,8 @@
         props.whenForget(props.card);
     };
 
-    const handleSkip = () => {
-        props.whenSkip?.(props.card);
+    const handleNext = () => {
+        props.whenNext?.();
     };
 </script>
 
@@ -157,14 +160,14 @@
                 </span>
 
                 <button
-                    v-if="whenSkip"
+                    v-if="canNavigate && whenNext"
                     type="button"
                     class="skip-btn"
-                    title="Пропустить карточку в этой сессии"
+                    title="Перейти к следующей карточке"
                     :disabled="disabled"
-                    @click="handleSkip"
+                    @click="handleNext"
                 >
-                    Пропустить ↷
+                    Позже ↷
                 </button>
             </div>
             <h2 class="rep-q">{{ card.name }}</h2>

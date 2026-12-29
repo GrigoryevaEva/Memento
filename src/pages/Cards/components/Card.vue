@@ -13,11 +13,13 @@
     interface Props {
         card: Card;
         initialExpanded?: boolean;
+        isHighlighted?: boolean;
         whenGetUpdateCard: (card: Card, trigger?: HTMLElement | null) => void;
     }
 
     const props = withDefaults(defineProps<Props>(), {
         initialExpanded: false,
+        isHighlighted: false,
     });
 
     const cardStore = useCardStore();
@@ -82,7 +84,8 @@
 <template>
     <article
         class="b-item"
-        :class="{ expanded: isExpanded }"
+        :class="{ expanded: isExpanded, highlighted: isHighlighted }"
+        :data-card-id="card.id"
     >
         <div class="b-item-head">
             <div class="b-item-head-left">
@@ -219,6 +222,13 @@
 
         &.expanded {
             box-shadow: 7px 7px 0 var(--shadow);
+        }
+
+        &.highlighted {
+            border-color: var(--accent-2);
+            box-shadow:
+                0 0 0 3px var(--accent-3),
+                7px 7px 0 var(--shadow);
         }
     }
 

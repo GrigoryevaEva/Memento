@@ -272,10 +272,46 @@ describe('Page components', () => {
         expect(wrapper.text()).not.toContain('NewCardZero');
         expect(wrapper.text()).toContain('Card-1');
 
-        // Skip Card-1 without calling API
-        await wrapper.find('.skip-btn').trigger('click');
+        // Move forward and backward in queue without deleting cards or calling API
+        await wrapper.find('.next-card-btn').trigger('click');
         await flushPromises();
         expect(updateSpy).not.toHaveBeenCalled();
         expect(wrapper.text()).toContain('Card-2');
+
+        await wrapper.find('.prev-card-btn').trigger('click');
+        await flushPromises();
+        expect(wrapper.text()).toContain('Card-1');
+    });
+
+    it('Plan page navigates to section cards with openCard query parameter', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        useAuthStore().isInitialized = true;
+        useAuthStore().user = {
+            id: 'u1',
+            email: 'test@example.com',
+            createdAt: 1_750_000_000_000,
+        };
+        await router.push('/plan');
+        await router.isReady();
+
+        useSectionStore().setSections([demoSection]);
+        useCardStore().setCards([
+            {
+                ...dueCard2,
+                repeatInfo: { level: 5, nextRepeat: Date.now() + 3 * 86400_000 },
+            },
+        ]);
+
+        const wrapper = mount(PlanPage, {
+            global: { plugins: [pinia, router] },
+        });
+
+        await wrapper.find('.plan-strip').trigger('click');
+        await flushPromises();
+
+        expect(router.currentRoute.value.path).toBe('/sections/s1/cards');
+        expect(router.currentRoute.value.query.openCard).toBe('c2');
     });
 });

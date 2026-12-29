@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { computed, ref } from 'vue';
+    import { computed, nextTick, onMounted, ref, watch } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
 
     import { HOME_PATH } from '@/app/routing/constants';
@@ -23,6 +23,33 @@
     const openCardId = computed(() =>
         typeof route.query.openCard === 'string' ? route.query.openCard : null
     );
+    const highlightedCardId = ref<string | null>(null);
+    const cardsColRef = ref<HTMLElement | null>(null);
+
+    const scrollToOpenCard = async () => {
+        const targetId = openCardId.value;
+        if (!targetId) return;
+        await nextTick();
+        const el = cardsColRef.value?.querySelector<HTMLElement>(`[data-card-id="${targetId}"]`);
+        if (!el) return;
+        if (typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        highlightedCardId.value = targetId;
+        window.setTimeout(() => {
+            if (highlightedCardId.value === targetId) {
+                highlightedCardId.value = null;
+            }
+        }, 1600);
+    };
+
+    watch([openCardId, () => sectionCards.value.length], () => {
+        void scrollToOpenCard();
+    });
+
+    onMounted(() => {
+        void scrollToOpenCard();
+    });
 
     const { isOpen: isOpenModal, triggerEl, open, close } = useModalController();
     const typeModal = ref<'create' | 'update'>('create');
@@ -92,6 +119,7 @@
 
         <div
             v-else
+            ref="cardsColRef"
             class="cards-col"
         >
             <CardItem
@@ -99,6 +127,7 @@
                 :key="card.id"
                 :card="card"
                 :initial-expanded="openCardId === card.id"
+                :is-highlighted="highlightedCardId === card.id"
                 :when-get-update-card="handleOpenUpdateModal"
             />
         </div>
