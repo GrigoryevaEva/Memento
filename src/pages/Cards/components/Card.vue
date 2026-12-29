@@ -107,6 +107,7 @@
     });
 
     const status = computed(() => cardStore.getCardStatus(props.card));
+    const isNewCard = computed(() => props.card.repeatInfo.level === 0);
     const canReviewNow = computed(() => status.value === 'ready' || status.value === 'overdue');
 
     const statusClass = computed(() => {
@@ -173,10 +174,14 @@
                         v-if="canReviewNow"
                         type="button"
                         class="review-jump-btn"
-                        title="Перейти к повторению этой карточки"
+                        :title="
+                            isNewCard
+                                ? 'Перейти к изучению этой карточки'
+                                : 'Перейти к повторению этой карточки'
+                        "
                         @click="handleGoToRepetition"
                     >
-                        Повторить →
+                        {{ isNewCard ? 'Выучить →' : 'Повторить →' }}
                     </button>
                 </div>
                 <h3 class="b-item-title">{{ card.name }}</h3>
