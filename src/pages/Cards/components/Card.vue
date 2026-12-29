@@ -308,6 +308,7 @@
     .stream-body {
         flex: 1;
         min-width: 0;
+        max-width: 68ch;
         color: var(--ink);
         font-size: 0.96rem;
         line-height: 1.72;

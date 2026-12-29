@@ -374,7 +374,7 @@
     .shell {
         position: relative;
         z-index: 2;
-        max-width: 1300px;
+        max-width: 1120px;
         margin: 0 auto;
         padding: 18px 24px 0;
     }

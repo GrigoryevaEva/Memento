@@ -67,13 +67,13 @@
         const today = startOfDay(nowMs);
         const todayKey = toDateKey(today.getTime());
 
-        // Start 2 full weeks before the Monday of current week, total 16 weeks (112 days)
+        // Start 3 full weeks before the Monday of current week, total 36 weeks
         const mondayOffset = (today.getDay() + 6) % 7; // Mon=0 .. Sun=6
         const currentWeekMonday = new Date(today);
         currentWeekMonday.setDate(today.getDate() - mondayOffset);
 
         const startDate = new Date(currentWeekMonday);
-        startDate.setDate(currentWeekMonday.getDate() - 14);
+        startDate.setDate(currentWeekMonday.getDate() - 21);
         const startMs = startDate.getTime();
 
         const dayMap = new Map<string, { scheduled: number; overdue: number }>();
@@ -108,7 +108,7 @@
             dayMap.set(key, entry);
         }
 
-        const totalWeeks = 16;
+        const totalWeeks = 36;
         const weeks: DayCell[][] = [];
         const monthHeaders: { label: string; colIndex: number }[] = [];
         let lastMonth = -1;
@@ -303,8 +303,11 @@
 
 <style scoped lang="scss">
     .plan-calendar {
-        margin-bottom: 22px;
-        padding: 18px 20px;
+        --cell-size: 12px;
+        --cell-gap: 4px;
+
+        margin-bottom: 20px;
+        padding: 14px 16px;
         background: var(--surface);
         border: 2.5px solid var(--border);
         border-radius: var(--radius);
@@ -316,8 +319,8 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        margin-bottom: 14px;
+        gap: 8px;
+        margin-bottom: 10px;
     }
 
     .cal-title-group {
@@ -329,7 +332,7 @@
 
     .cal-title {
         font-family: var(--display);
-        font-size: 0.86rem;
+        font-size: 0.8rem;
         font-weight: 800;
         letter-spacing: 0.02em;
     }
@@ -337,7 +340,7 @@
     .cal-summary {
         color: var(--muted);
         font-family: var(--mono);
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 700;
     }
 
@@ -349,45 +352,46 @@
     }
 
     .clear-filter-btn {
-        padding: 4px 10px;
-        font-size: 0.68rem;
+        padding: 3px 9px;
+        font-size: 0.66rem;
     }
 
     .cal-scroll {
+        display: flex;
+        justify-content: center;
         width: 100%;
         overflow-x: auto;
-        padding-bottom: 4px;
+        padding: 2px 0 4px;
     }
 
     .cal-grid-wrap {
         display: inline-flex;
         flex-direction: column;
-        gap: 6px;
-        min-width: 100%;
+        gap: 5px;
+        width: max-content;
     }
 
     .cal-months {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
     }
 
     .cal-day-spacer {
         flex-shrink: 0;
-        width: 22px;
+        width: 20px;
     }
 
     .cal-months-track {
         display: grid;
-        grid-template-columns: repeat(16, minmax(16px, 1fr));
-        gap: 5px;
-        flex: 1;
+        grid-template-columns: repeat(36, var(--cell-size));
+        gap: var(--cell-gap);
     }
 
     .cal-month-label {
         color: var(--muted);
         font-family: var(--mono);
-        font-size: 0.66rem;
+        font-size: 0.62rem;
         font-weight: 700;
         text-transform: uppercase;
         white-space: nowrap;
@@ -395,43 +399,42 @@
 
     .cal-body {
         display: flex;
-        gap: 8px;
+        gap: 6px;
     }
 
     .cal-weekdays {
         display: grid;
-        grid-template-rows: repeat(7, 16px);
-        gap: 5px;
+        grid-template-rows: repeat(7, var(--cell-size));
+        gap: var(--cell-gap);
         flex-shrink: 0;
-        width: 22px;
+        width: 20px;
         color: var(--muted);
         font-family: var(--mono);
-        font-size: 0.64rem;
+        font-size: 0.6rem;
         font-weight: 700;
-        line-height: 16px;
+        line-height: var(--cell-size);
     }
 
     .cal-weeks {
         display: grid;
-        grid-template-columns: repeat(16, minmax(16px, 1fr));
-        gap: 5px;
-        flex: 1;
+        grid-template-columns: repeat(36, var(--cell-size));
+        gap: var(--cell-gap);
     }
 
     .cal-week-col {
         display: grid;
-        grid-template-rows: repeat(7, 16px);
-        gap: 5px;
+        grid-template-rows: repeat(7, var(--cell-size));
+        gap: var(--cell-gap);
     }
 
     .cal-cell {
-        width: 100%;
-        min-width: 14px;
-        height: 16px;
+        width: var(--cell-size);
+        height: var(--cell-size);
+        aspect-ratio: 1 / 1;
         padding: 0;
         background: var(--canvas);
         border: 1.5px solid var(--border);
-        border-radius: 4px;
+        border-radius: 3px;
         transition:
             transform 0.14s ease,
             box-shadow 0.14s ease;
@@ -443,7 +446,7 @@
             &:hover {
                 z-index: 2;
                 box-shadow: 2px 2px 0 var(--shadow);
-                transform: scale(1.18);
+                transform: scale(1.22);
             }
         }
 
@@ -489,16 +492,21 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;
-        gap: 6px;
-        margin-top: 12px;
-        padding-top: 10px;
+        gap: 5px;
+        margin-top: 10px;
+        padding-top: 8px;
         border-top: 1.5px dashed rgb(128 128 128 / 26%);
 
         .cal-cell {
-            width: 13px;
-            min-width: 13px;
-            height: 13px;
+            width: 11px;
+            height: 11px;
             pointer-events: none;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .cal-scroll {
+            justify-content: flex-start;
         }
     }
 

@@ -87,6 +87,8 @@
 <style scoped lang="scss">
     .plan-page {
         width: 100%;
+        max-width: 820px;
+        margin: 0 auto;
     }
 
     .sec-bar {
