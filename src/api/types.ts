@@ -77,3 +77,27 @@ export interface UpdateCardDTO {
     forget_count?: number;
     repeat_info?: RepeatInfoDTO;
 }
+
+export interface NotificationSettingsDTO {
+    push_enabled: boolean;
+    push_configured: boolean;
+    vapid_public_key: string | null;
+    subscriptions_count: number;
+    calendar_url: string;
+    webcal_url: string;
+}
+
+export interface PushSubscriptionPayloadDTO {
+    endpoint: string;
+    keys: {
+        p256dh: string;
+        auth: string;
+    };
+    user_agent?: string;
+}
+
+export interface PushTestResultDTO {
+    sent: number;
+    removed: number;
+    failed: number;
+}

@@ -179,7 +179,7 @@ export const apiClient = {
 
     delete<T = void>(
         endpoint: string,
-        options?: Partial<Omit<RequestOptions, 'method' | 'endpoint' | 'body'>>
+        options?: Partial<Omit<RequestOptions, 'method' | 'endpoint'>>
     ): Promise<T> {
         return makeRequest<T>({ ...options, method: 'DELETE', endpoint });
     },

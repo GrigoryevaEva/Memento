@@ -3,6 +3,7 @@
     import { useRouter } from 'vue-router';
 
     import CommandPalette from '@/shared/ui/components/CommandPalette.vue';
+    import NotificationSettingsModal from '@/shared/ui/components/NotificationSettingsModal.vue';
     import ToastContainer from '@/shared/ui/components/ToastContainer.vue';
 
     import { useTheme } from '@/composables';
@@ -16,6 +17,7 @@
     const { isDark, initTheme, toggleTheme } = useTheme();
 
     const commandPaletteRef = ref<InstanceType<typeof CommandPalette> | null>(null);
+    const notificationModalRef = ref<InstanceType<typeof NotificationSettingsModal> | null>(null);
     const giantCurveRef = ref<SVGSVGElement | null>(null);
     const guestInfoTriggerSeq = ref(0);
     const guestInfoTriggerEl = ref<HTMLElement | null>(null);
@@ -81,6 +83,10 @@
     const handleOpenSearch = (e: MouseEvent) => {
         const trigger = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
         void commandPaletteRef.value?.open(trigger);
+    };
+
+    const handleOpenNotifications = () => {
+        void notificationModalRef.value?.open();
     };
 </script>
 
@@ -195,6 +201,31 @@
                             <path d="m20 20-3.5-3.5" />
                         </svg>
                         <span>Поиск</span>
+                    </button>
+
+                    <button
+                        v-if="authStore.isAuthenticated"
+                        id="notificationsTrigger"
+                        type="button"
+                        class="notif-icon-btn"
+                        title="Уведомления и календарь"
+                        aria-label="Уведомления и календарь"
+                        @click="handleOpenNotifications"
+                    >
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.3"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
                     </button>
 
                     <button
@@ -345,6 +376,11 @@
             ref="commandPaletteRef"
         />
 
+        <NotificationSettingsModal
+            v-if="authStore.isAuthenticated"
+            ref="notificationModalRef"
+        />
+
         <ToastContainer />
     </div>
 </template>
@@ -458,6 +494,30 @@
         border-radius: 999px;
         box-shadow: 3px 3px 0 var(--shadow);
         cursor: pointer;
+    }
+
+    .notif-icon-btn {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        color: var(--ink);
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 50%;
+        box-shadow: 3px 3px 0 var(--shadow);
+        transition:
+            transform 0.14s ease,
+            background-color 0.15s ease,
+            color 0.15s ease;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--on-accent-3);
+            background: var(--accent-3);
+            transform: translateY(-1px);
+        }
     }
 
     .theme-thumb {
