@@ -162,7 +162,12 @@ export const useCardStore = defineStore('cards', () => {
         }
     };
 
-    const pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+    interface PendingDeleteEntry {
+        timer: ReturnType<typeof setTimeout>;
+        commit: (keepalive?: boolean) => Promise<void>;
+    }
+
+    const pendingDeletes = new Map<string, PendingDeleteEntry>();
 
     const restoreCards = (cardsToRestore: Card[]) => {
         const existingIds = new Set(cards.value.map((c) => c.id));
@@ -182,17 +187,22 @@ export const useCardStore = defineStore('cards', () => {
         const removedCard = cards.value[index]!;
         cards.value.splice(index, 1);
 
-        const existingTimer = pendingDeletes.get(cardId);
-        if (existingTimer) {
-            clearTimeout(existingTimer);
+        const existingEntry = pendingDeletes.get(cardId);
+        if (existingEntry) {
+            clearTimeout(existingEntry.timer);
         }
 
         const notifications = useNotificationStore();
 
-        const commitDelete = async () => {
+        const commitDelete = async (keepalive = false) => {
+            if (!pendingDeletes.has(cardId)) return;
             pendingDeletes.delete(cardId);
             try {
-                await CardApi.deleteCard(cardId);
+                if (keepalive) {
+                    await CardApi.deleteCard(cardId, { keepalive: true });
+                } else {
+                    await CardApi.deleteCard(cardId);
+                }
             } catch (error) {
                 const message =
                     error instanceof ApiError ? error.message : 'Не удалось удалить карточку';
@@ -203,16 +213,16 @@ export const useCardStore = defineStore('cards', () => {
         };
 
         const timer = setTimeout(() => {
-            void commitDelete();
+            void commitDelete(false);
         }, delayMs);
-        pendingDeletes.set(cardId, timer);
+        pendingDeletes.set(cardId, { timer, commit: commitDelete });
 
         notifications.push('info', `Карточка «${removedCard.name}» удалена`, delayMs, {
             actionLabel: 'Отменить',
             onAction: () => {
-                const activeTimer = pendingDeletes.get(cardId);
-                if (activeTimer) {
-                    clearTimeout(activeTimer);
+                const activeEntry = pendingDeletes.get(cardId);
+                if (activeEntry) {
+                    clearTimeout(activeEntry.timer);
                     pendingDeletes.delete(cardId);
                     restoreCards([removedCard]);
                 }
@@ -220,6 +230,14 @@ export const useCardStore = defineStore('cards', () => {
         });
 
         return true;
+    };
+
+    const flushPendingDeletes = () => {
+        const entries = Array.from(pendingDeletes.values());
+        for (const entry of entries) {
+            clearTimeout(entry.timer);
+            void entry.commit(true);
+        }
     };
 
     const rememberCard = async (card: Card): Promise<Card | null> => {
@@ -247,7 +265,7 @@ export const useCardStore = defineStore('cards', () => {
     };
 
     const reset = () => {
-        pendingDeletes.forEach((timer) => clearTimeout(timer));
+        pendingDeletes.forEach((entry) => clearTimeout(entry.timer));
         pendingDeletes.clear();
         cards.value = [];
         isSubmitting.value = false;
@@ -270,6 +288,7 @@ export const useCardStore = defineStore('cards', () => {
         updateCard,
         deleteCard,
         deleteCardWithUndo,
+        flushPendingDeletes,
         restoreCards,
         rememberCard,
         forgetCard,

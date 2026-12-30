@@ -196,4 +196,41 @@ describe('Pinia stores', () => {
         expect(cardStore.dueCards).toEqual([]);
         expect(cardStore.plannedCards.map((c) => c.id)).toEqual(['card-3']);
     });
+
+    it('flushes pending card and section deletes immediately with keepalive on app background/unload', async () => {
+        vi.useFakeTimers();
+        try {
+            const sectionStore = useSectionStore();
+            const cardStore = useCardStore();
+
+            sectionStore.setSections([sectionA, sectionB]);
+            cardStore.setCards([card1, card2]);
+
+            const deleteCardSpy = vi.spyOn(CardApi, 'deleteCard').mockResolvedValue(undefined);
+            const deleteSectionSpy = vi
+                .spyOn(SectionApi, 'deleteSection')
+                .mockResolvedValue(undefined);
+
+            cardStore.deleteCardWithUndo('card-1', 5000);
+            sectionStore.deleteSectionWithUndo('sec-b', 5000);
+
+            expect(deleteCardSpy).not.toHaveBeenCalled();
+            expect(deleteSectionSpy).not.toHaveBeenCalled();
+
+            cardStore.flushPendingDeletes();
+            sectionStore.flushPendingDeletes();
+
+            expect(deleteCardSpy).toHaveBeenCalledTimes(1);
+            expect(deleteCardSpy).toHaveBeenCalledWith('card-1', { keepalive: true });
+            expect(deleteSectionSpy).toHaveBeenCalledTimes(1);
+            expect(deleteSectionSpy).toHaveBeenCalledWith('sec-b', { keepalive: true });
+
+            // Advancing timer afterwards must not double-delete
+            await vi.advanceTimersByTimeAsync(6000);
+            expect(deleteCardSpy).toHaveBeenCalledTimes(1);
+            expect(deleteSectionSpy).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

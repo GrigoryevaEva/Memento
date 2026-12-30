@@ -18,7 +18,7 @@ export const CardApi = {
         return mapCardFromDTO(dto);
     },
 
-    async deleteCard(cardId: string): Promise<void> {
-        await apiClient.delete(`/api/card/${cardId}`);
+    async deleteCard(cardId: string, options?: { keepalive?: boolean }): Promise<void> {
+        await apiClient.delete(`/api/card/${cardId}`, options);
     },
 };

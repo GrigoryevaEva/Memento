@@ -8,7 +8,7 @@
     import ToastContainer from '@/shared/ui/components/ToastContainer.vue';
 
     import { useTheme } from '@/composables';
-    import { useAuthStore } from '@/stores';
+    import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
     import { AUTH_PATH, HOME_PATH } from './routing/constants';
     import Navigation from './routing/Navigation.vue';
@@ -16,6 +16,8 @@
     const route = useRoute();
     const router = useRouter();
     const authStore = useAuthStore();
+    const cardStore = useCardStore();
+    const sectionStore = useSectionStore();
     const { isDark, initTheme, syncThemeColor, toggleTheme } = useTheme();
 
     const isShellReady = computed(() => authStore.isInitialized && !authStore.bootstrapError);
@@ -81,6 +83,17 @@
         el.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
     };
 
+    const flushAllPendingDeletes = () => {
+        cardStore.flushPendingDeletes();
+        sectionStore.flushPendingDeletes();
+    };
+
+    const handleVisibilityChange = () => {
+        if (document.visibilityState === 'hidden') {
+            flushAllPendingDeletes();
+        }
+    };
+
     onMounted(() => {
         initTheme();
         authStore.bindUnauthorizedHandler(() => {
@@ -97,11 +110,15 @@
             window.addEventListener('mousemove', handleMouseMove, { passive: true });
         }
         window.addEventListener('scroll', updateScrollTopVisibility, { passive: true });
+        window.addEventListener('pagehide', flushAllPendingDeletes);
+        document.addEventListener('visibilitychange', handleVisibilityChange);
     });
 
     onBeforeUnmount(() => {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('scroll', updateScrollTopVisibility);
+        window.removeEventListener('pagehide', flushAllPendingDeletes);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
     });
 
     const handleLogoClick = () => {

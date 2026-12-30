@@ -31,7 +31,7 @@ export const SectionApi = {
         return mapSectionFromDTO(dto);
     },
 
-    async deleteSection(sectionId: string): Promise<void> {
-        await apiClient.delete(`/api/section/${sectionId}`);
+    async deleteSection(sectionId: string, options?: { keepalive?: boolean }): Promise<void> {
+        await apiClient.delete(`/api/section/${sectionId}`, options);
     },
 };

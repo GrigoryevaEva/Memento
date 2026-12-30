@@ -10,6 +10,7 @@ interface RequestOptions {
     headers?: Record<string, string>;
     timeout?: number;
     skipUnauthorizedHandler?: boolean;
+    keepalive?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 10000;
@@ -91,6 +92,7 @@ async function makeRequest<T>(options: RequestOptions): Promise<T> {
         headers = {},
         timeout = DEFAULT_TIMEOUT_MS,
         skipUnauthorizedHandler = false,
+        keepalive = false,
     } = options;
 
     const url = buildUrl(endpoint, params);
@@ -101,6 +103,7 @@ async function makeRequest<T>(options: RequestOptions): Promise<T> {
         const response = await fetch(url, {
             method,
             credentials: 'include',
+            keepalive,
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json',

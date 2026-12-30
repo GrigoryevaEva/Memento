@@ -182,7 +182,12 @@ export const useSectionStore = defineStore('sections', () => {
         }
     };
 
-    const pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+    interface PendingDeleteEntry {
+        timer: ReturnType<typeof setTimeout>;
+        commit: (keepalive?: boolean) => Promise<void>;
+    }
+
+    const pendingDeletes = new Map<string, PendingDeleteEntry>();
 
     const restoreSection = (section: Section, originalIndex: number, cards: Card[]) => {
         if (!sections.value.some((s) => s.id === section.id)) {
@@ -207,17 +212,22 @@ export const useSectionStore = defineStore('sections', () => {
         persistCurrentOrder();
         const removedCards = useCardStore().removeCardsBySection(sectionId);
 
-        const existingTimer = pendingDeletes.get(sectionId);
-        if (existingTimer) {
-            clearTimeout(existingTimer);
+        const existingEntry = pendingDeletes.get(sectionId);
+        if (existingEntry) {
+            clearTimeout(existingEntry.timer);
         }
 
         const notifications = useNotificationStore();
 
-        const commitDelete = async () => {
+        const commitDelete = async (keepalive = false) => {
+            if (!pendingDeletes.has(sectionId)) return;
             pendingDeletes.delete(sectionId);
             try {
-                await SectionApi.deleteSection(sectionId);
+                if (keepalive) {
+                    await SectionApi.deleteSection(sectionId, { keepalive: true });
+                } else {
+                    await SectionApi.deleteSection(sectionId);
+                }
             } catch (error) {
                 const message =
                     error instanceof ApiError ? error.message : 'Не удалось удалить раздел';
@@ -228,16 +238,16 @@ export const useSectionStore = defineStore('sections', () => {
         };
 
         const timer = setTimeout(() => {
-            void commitDelete();
+            void commitDelete(false);
         }, delayMs);
-        pendingDeletes.set(sectionId, timer);
+        pendingDeletes.set(sectionId, { timer, commit: commitDelete });
 
         notifications.push('info', `Раздел «${removedSection.name}» удалён`, delayMs, {
             actionLabel: 'Отменить',
             onAction: () => {
-                const activeTimer = pendingDeletes.get(sectionId);
-                if (activeTimer) {
-                    clearTimeout(activeTimer);
+                const activeEntry = pendingDeletes.get(sectionId);
+                if (activeEntry) {
+                    clearTimeout(activeEntry.timer);
                     pendingDeletes.delete(sectionId);
                     restoreSection(removedSection, index, removedCards);
                 }
@@ -247,8 +257,16 @@ export const useSectionStore = defineStore('sections', () => {
         return true;
     };
 
+    const flushPendingDeletes = () => {
+        const entries = Array.from(pendingDeletes.values());
+        for (const entry of entries) {
+            clearTimeout(entry.timer);
+            void entry.commit(true);
+        }
+    };
+
     const reset = () => {
-        pendingDeletes.forEach((timer) => clearTimeout(timer));
+        pendingDeletes.forEach((entry) => clearTimeout(entry.timer));
         pendingDeletes.clear();
         sections.value = [];
         isSubmitting.value = false;
@@ -269,6 +287,7 @@ export const useSectionStore = defineStore('sections', () => {
         updateSection,
         deleteSection,
         deleteSectionWithUndo,
+        flushPendingDeletes,
         reset,
     };
 });
