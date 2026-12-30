@@ -35,7 +35,8 @@ async function assertNoHorizontalOverflow(page: Page) {
 
 async function assertHeaderAndDockLocked(page: Page) {
     const viewport = page.viewportSize()!;
-    const headerBox = await page.locator('.brand-masthead').boundingBox();
+    const header = page.locator('.brand-masthead');
+    const headerBox = await header.boundingBox();
     const dockBox = await page.locator('.mobile-bottom-dock').boundingBox();
     const themeToggleBox = await page.locator('.theme-toggle').boundingBox();
 
@@ -43,8 +44,42 @@ async function assertHeaderAndDockLocked(page: Page) {
     expect(dockBox).not.toBeNull();
     expect(themeToggleBox).not.toBeNull();
     expect(Math.abs(headerBox!.y)).toBeLessThanOrEqual(1);
-    expect(themeToggleBox!.x + themeToggleBox!.width).toBeLessThanOrEqual(viewport.width);
-    expect(Math.abs(dockBox!.y + dockBox!.height - viewport.height)).toBeLessThanOrEqual(2);
+
+    // Header must not overflow horizontally internally
+    const headerOverflow = await header.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+    }));
+    expect(headerOverflow.scrollWidth).toBeLessThanOrEqual(headerOverflow.clientWidth);
+
+    // Rightmost visible header button (+ 3px shadow) must fit with >= 8px margin
+    const logoutBtn = page.locator('.mobile-logout-btn');
+    if (await logoutBtn.isVisible()) {
+        const logoutBox = await logoutBtn.boundingBox();
+        expect(logoutBox).not.toBeNull();
+        expect(logoutBox!.x + logoutBox!.width + 3).toBeLessThanOrEqual(viewport.width - 8);
+    } else {
+        expect(themeToggleBox!.x + themeToggleBox!.width + 3).toBeLessThanOrEqual(
+            viewport.width - 8
+        );
+    }
+
+    // Floating dock capsule must have side and bottom insets from viewport edges
+    const leftInset = dockBox!.x;
+    const rightInset = viewport.width - (dockBox!.x + dockBox!.width);
+    const bottomInset = viewport.height - (dockBox!.y + dockBox!.height);
+    expect(leftInset).toBeGreaterThanOrEqual(10);
+    expect(rightInset).toBeGreaterThanOrEqual(10);
+    expect(bottomInset).toBeGreaterThanOrEqual(8);
+    expect(bottomInset).toBeLessThanOrEqual(28);
+}
+
+async function assertNotOverlappingDock(page: Page, selector: string) {
+    const contentBox = await page.locator(selector).boundingBox();
+    const dockBox = await page.locator('.mobile-bottom-dock').boundingBox();
+    expect(contentBox).not.toBeNull();
+    expect(dockBox).not.toBeNull();
+    expect(contentBox!.y + contentBox!.height).toBeLessThanOrEqual(dockBox!.y + 1);
 }
 
 test.describe('Mobile browser layout & UX regression suite', () => {
@@ -70,6 +105,75 @@ test.describe('Mobile browser layout & UX regression suite', () => {
 
         releaseMe();
         await expect(page.locator('.brand-masthead')).toBeVisible();
+    });
+
+    test('authenticated reload hides header and bottom dock during bootstrap and syncs theme-color across themes', async ({
+        page,
+    }) => {
+        let currentTheme: 'light' | 'dark' = 'light';
+        let releaseSections!: () => void;
+        let sectionsReady = new Promise<void>((resolve) => {
+            releaseSections = resolve;
+        });
+
+        await page.route('**/api/auth/me', async (route) => {
+            if (route.request().method() === 'PATCH') {
+                const payload = route.request().postDataJSON() as { theme?: 'light' | 'dark' };
+                if (payload?.theme === 'dark' || payload?.theme === 'light') {
+                    currentTheme = payload.theme;
+                }
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ ...MOCK_USER, theme: currentTheme }),
+            });
+        });
+        await page.route('**/api/section', async (route) => {
+            await sectionsReady;
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify([]),
+            });
+        });
+
+        const getThemeColor = () =>
+            page.locator('meta[name="theme-color"]').getAttribute('content');
+
+        // 1. Light theme reload: /api/auth/me succeeds immediately, /api/section is delayed
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('.bootstrap-loader')).toBeVisible();
+        await expect(page.locator('.brand-masthead')).toHaveCount(0);
+        await expect(page.locator('.mobile-bottom-dock')).toHaveCount(0);
+        await expect(page.locator('.sticky-nav-wrap')).toHaveCount(0);
+        expect(await getThemeColor()).toBe('#f5f2eb');
+
+        // Complete bootstrap -> both bars appear and theme-color switches to --surface
+        releaseSections();
+        await expect(page.locator('.brand-masthead')).toBeVisible();
+        await expect(page.locator('.mobile-bottom-dock')).toBeVisible();
+        expect(await getThemeColor()).toBe('#fffdf9');
+
+        // 2. Toggle to dark theme -> theme-color switches to dark --surface
+        await page.locator('.theme-toggle').click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        expect(await getThemeColor()).toBe('#222631');
+
+        // 3. Reload in dark theme with delayed /api/section -> splash uses dark --canvas
+        sectionsReady = new Promise<void>((resolve) => {
+            releaseSections = resolve;
+        });
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(page.locator('.bootstrap-loader')).toBeVisible();
+        await expect(page.locator('.brand-masthead')).toHaveCount(0);
+        await expect(page.locator('.mobile-bottom-dock')).toHaveCount(0);
+        expect(await getThemeColor()).toBe('#181b22');
+
+        releaseSections();
+        await expect(page.locator('.brand-masthead')).toBeVisible();
+        await expect(page.locator('.mobile-bottom-dock')).toBeVisible();
+        expect(await getThemeColor()).toBe('#222631');
     });
 
     test('login screen hides duplicate brand wordmark, renders compact info modal, and uses native password input', async ({
@@ -137,6 +241,7 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         await expect(page.locator('.create-section-btn')).toHaveCount(0);
         await assertNoHorizontalOverflow(page);
         await assertHeaderAndDockLocked(page);
+        await assertNotOverlappingDock(page, '.empty-box');
 
         const scrollMetrics = await page.evaluate(() => {
             const stage = document.querySelector<HTMLElement>('.views-stage')!;
@@ -153,11 +258,13 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         await expect(page.locator('.empty-box')).toBeVisible();
         await assertNoHorizontalOverflow(page);
         await assertHeaderAndDockLocked(page);
+        await assertNotOverlappingDock(page, '.empty-box');
 
         await page.locator('.mobile-bottom-dock a[href="/repetition"]').click();
         await expect(page.locator('.empty-poster')).toBeVisible();
         await assertNoHorizontalOverflow(page);
         await assertHeaderAndDockLocked(page);
+        await assertNotOverlappingDock(page, '.empty-poster');
     });
 
     test('long sections list scrolls inside main stage while header and bottom dock remain locked', async ({
@@ -467,6 +574,7 @@ test.describe('Mobile browser layout & UX regression suite', () => {
             const stage = document.querySelector<HTMLElement>('.views-stage')!;
             const answer = document.querySelector<HTMLElement>('.rep-a')!;
             const actions = document.querySelector<HTMLElement>('.rep-actions')!;
+            const footer = document.querySelector<HTMLElement>('.rep-footer-controls')!;
             const dock = document.querySelector<HTMLElement>('.mobile-bottom-dock')!;
             return {
                 stageScrollHeight: stage.scrollHeight,
@@ -474,6 +582,7 @@ test.describe('Mobile browser layout & UX regression suite', () => {
                 answerScrollHeight: answer.scrollHeight,
                 answerClientHeight: answer.clientHeight,
                 actionsBottom: actions.getBoundingClientRect().bottom,
+                footerBottom: footer.getBoundingClientRect().bottom,
                 dockTop: dock.getBoundingClientRect().top,
             };
         });
@@ -483,5 +592,70 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         );
         expect(afterReveal.answerScrollHeight).toBeGreaterThan(afterReveal.answerClientHeight);
         expect(afterReveal.actionsBottom).toBeLessThanOrEqual(afterReveal.dockTop);
+        expect(afterReveal.footerBottom).toBeLessThanOrEqual(afterReveal.dockTop);
+    });
+
+    test('text inputs on login and create modals keep computed font-size >= 16px to prevent iOS auto-zoom', async ({
+        page,
+    }) => {
+        const getFontSizePx = (selector: string) =>
+            page
+                .locator(selector)
+                .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+
+        // 1. Login form inputs
+        await page.route('**/api/auth/me', (route) =>
+            route.fulfill({
+                status: 401,
+                contentType: 'application/json',
+                body: JSON.stringify({ detail: 'Not authenticated' }),
+            })
+        );
+
+        await page.goto('/login');
+        const closeInfoBtn = page.locator('.info-modal-box .close-btn');
+        if (await closeInfoBtn.isVisible()) {
+            await closeInfoBtn.click();
+        }
+        expect(await getFontSizePx('#login')).toBeGreaterThanOrEqual(16);
+        expect(await getFontSizePx('#password')).toBeGreaterThanOrEqual(16);
+
+        // 2. Section & Card creation modals
+        const sectionId = '00000000-0000-0000-0000-000000000501';
+        await page.unroute('**/api/auth/me');
+        await page.route('**/api/auth/me', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(MOCK_USER),
+            })
+        );
+        await page.route('**/api/section', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify([
+                    {
+                        id: sectionId,
+                        name: 'Физика',
+                        color: 'green',
+                        is_hidden_from_review: false,
+                        cards: [],
+                    },
+                ]),
+            })
+        );
+
+        await page.goto('/');
+        await page.locator('.create-section-btn').click();
+        await expect(page.locator('#sectionName')).toBeVisible();
+        expect(await getFontSizePx('#sectionName')).toBeGreaterThanOrEqual(16);
+        await page.locator('.dialog-head .close-btn').click();
+
+        await page.locator('.bau-card').first().click();
+        await page.locator('.empty-box button').click();
+        await expect(page.locator('#cardName')).toBeVisible();
+        expect(await getFontSizePx('#cardName')).toBeGreaterThanOrEqual(16);
+        expect(await getFontSizePx('#cardText')).toBeGreaterThanOrEqual(16);
     });
 });

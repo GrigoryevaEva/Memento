@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
 
     import CommandPalette from '@/shared/ui/components/CommandPalette.vue';
@@ -16,7 +16,18 @@
     const route = useRoute();
     const router = useRouter();
     const authStore = useAuthStore();
-    const { isDark, initTheme, toggleTheme } = useTheme();
+    const { isDark, initTheme, syncThemeColor, toggleTheme } = useTheme();
+
+    const isShellReady = computed(() => authStore.isInitialized && !authStore.bootstrapError);
+    const showAuthShell = computed(() => isShellReady.value && authStore.isAuthenticated);
+
+    watch(
+        [isShellReady, isDark],
+        ([ready]) => {
+            syncThemeColor(ready);
+        },
+        { immediate: true }
+    );
 
     const commandPaletteRef = ref<InstanceType<typeof CommandPalette> | null>(null);
     const notificationModalRef = ref<InstanceType<typeof NotificationSettingsModal> | null>(null);
@@ -150,7 +161,8 @@
         class="app-root"
         :class="{
             'guest-mode': !authStore.isAuthenticated,
-            'is-bootstrapping': !authStore.isInitialized || Boolean(authStore.bootstrapError),
+            'is-bootstrapping': !isShellReady,
+            'has-auth-dock': showAuthShell,
         }"
     >
         <div
@@ -181,7 +193,7 @@
 
         <div class="shell">
             <header
-                v-if="authStore.isInitialized && !authStore.bootstrapError"
+                v-if="isShellReady"
                 class="brand-masthead"
             >
                 <div class="brand-left">
@@ -364,7 +376,7 @@
             </header>
 
             <div
-                v-if="authStore.isAuthenticated"
+                v-if="showAuthShell"
                 class="sticky-nav-wrap"
             >
                 <Navigation />
@@ -478,7 +490,7 @@
 
         <Transition name="scroll-top-fade">
             <button
-                v-if="authStore.isAuthenticated && showScrollTop"
+                v-if="showAuthShell && showScrollTop"
                 type="button"
                 class="scroll-top-btn"
                 title="Вернуться наверх"
@@ -502,7 +514,7 @@
         </Transition>
 
         <Navigation
-            v-if="authStore.isAuthenticated"
+            v-if="showAuthShell"
             mobile
         />
 
@@ -554,12 +566,12 @@
         </Teleport>
 
         <CommandPalette
-            v-if="authStore.isAuthenticated"
+            v-if="showAuthShell"
             ref="commandPaletteRef"
         />
 
         <NotificationSettingsModal
-            v-if="authStore.isAuthenticated"
+            v-if="showAuthShell"
             ref="notificationModalRef"
         />
 
@@ -1040,14 +1052,20 @@
 
     @media (max-width: 768px) {
         .app-root {
+            position: fixed;
+            inset: 0;
             display: flex;
             flex-direction: column;
-            height: 100dvh;
+            width: 100%;
+            height: 100%;
             min-height: 0;
             padding-bottom: 0;
             overflow: hidden;
 
-            &.guest-mode {
+            &.guest-mode,
+            &.is-bootstrapping {
+                --mobile-dock-clearance: 16px;
+
                 padding-bottom: 0;
             }
         }
@@ -1072,6 +1090,14 @@
 
         .mobile-search-btn {
             display: inline-flex;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            padding: 0;
+
+            span {
+                display: none;
+            }
         }
 
         .mobile-logout-btn {
@@ -1079,20 +1105,29 @@
         }
 
         .brand-masthead {
-            position: relative;
+            position: fixed;
+            top: 0;
+            right: 0;
+            left: 0;
             z-index: 90;
             flex: 0 0 auto;
             flex-wrap: nowrap;
-            gap: 10px;
+            gap: 8px;
+            min-height: var(--mobile-header-height);
             margin: 0;
-            padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
-            background: var(--surface-glass);
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+            background-color: var(--surface);
             border-bottom: 2px solid var(--border);
-            backdrop-filter: blur(14px);
+            touch-action: none;
         }
 
         .guest-mode .brand-masthead {
             padding-bottom: 10px;
+        }
+
+        .brand-left {
+            flex: 1 1 auto;
+            min-width: 0;
         }
 
         .views-stage {
@@ -1101,17 +1136,22 @@
             flex-direction: column;
             width: 100%;
             min-height: 0;
-            padding: 0 16px 16px;
+            padding: var(--mobile-header-height) 16px 0;
             overflow-x: hidden;
             overflow-y: auto;
             overscroll-behavior-x: none;
             overscroll-behavior-y: contain;
+            touch-action: pan-y;
             -webkit-overflow-scrolling: touch;
+        }
+
+        .is-bootstrapping .views-stage {
+            padding-top: 0;
         }
 
         .scroll-top-btn {
             right: 16px;
-            bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+            bottom: calc(var(--mobile-dock-height) + var(--mobile-dock-bottom) + 14px);
             width: 44px;
             height: 44px;
         }
@@ -1123,16 +1163,12 @@
 
         .brand-right {
             flex-shrink: 0;
-            gap: 10px;
+            gap: 8px;
         }
 
         .wordmark {
-            font-size: clamp(1.16rem, 4.9vw, 1.85rem);
-        }
-
-        .mobile-search-btn {
-            padding: 0 10px;
-            font-size: 0.74rem;
+            font-size: clamp(1.05rem, 4.4vw, 1.65rem);
+            white-space: nowrap;
         }
 
         .issue-tag {
@@ -1140,23 +1176,18 @@
         }
     }
 
-    @media (max-width: 400px) {
+    @media (max-width: 360px) {
         .brand-masthead {
+            gap: 6px;
             padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
         }
 
         .brand-right {
-            gap: 8px;
+            gap: 6px;
         }
 
-        .mobile-search-btn {
-            justify-content: center;
-            width: 36px;
-            padding: 0;
-
-            span {
-                display: none;
-            }
+        .wordmark {
+            font-size: clamp(0.92rem, 4.2vw, 1.05rem);
         }
     }
 </style>

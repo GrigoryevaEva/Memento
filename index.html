@@ -20,7 +20,7 @@
         />
         <meta
             name="theme-color"
-            content="#581c87"
+            content="#f5f2eb"
         />
         <meta
             name="apple-mobile-web-app-capable"
@@ -36,7 +36,7 @@
         />
         <meta
             name="viewport"
-            content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover"
         />
         <title>Memento</title>
         <link
@@ -58,6 +58,13 @@
                     var saved = localStorage.getItem('memento-theme');
                     var theme = saved === 'dark' || saved === 'light' ? saved : 'light';
                     document.documentElement.setAttribute('data-theme', theme);
+                    var themeMeta = document.querySelector('meta[name="theme-color"]');
+                    if (themeMeta) {
+                        themeMeta.setAttribute(
+                            'content',
+                            theme === 'dark' ? '#181b22' : '#f5f2eb'
+                        );
+                    }
                 } catch (e) {
                     /* ignore storage errors */
                 }

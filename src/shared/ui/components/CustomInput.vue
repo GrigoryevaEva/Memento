@@ -102,7 +102,7 @@
     .input {
         width: 100%;
         color: var(--text-purple-700);
-        font-size: var(--text-base);
+        font-size: var(--text-base, 1rem);
 
         background-color: var(--bg-white);
         border: 2px solid var(--border-purple-200);

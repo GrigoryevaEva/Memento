@@ -182,7 +182,7 @@
         }
 
         .plan-list {
-            padding-bottom: 68px;
+            padding-bottom: calc(var(--mobile-dock-clearance) + 12px);
         }
     }
 </style>

@@ -4,6 +4,17 @@ export type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'memento-theme';
 
+export const THEME_COLORS = {
+    light: {
+        canvas: '#f5f2eb',
+        surface: '#fffdf9',
+    },
+    dark: {
+        canvas: '#181b22',
+        surface: '#222631',
+    },
+} as const;
+
 function detectInitialTheme(): ThemeMode {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -18,10 +29,20 @@ function detectInitialTheme(): ThemeMode {
 }
 
 const theme = ref<ThemeMode>(detectInitialTheme());
+const isHeaderVisible = ref(false);
+
+function applyThemeColorMeta(mode: ThemeMode, headerVisible: boolean) {
+    if (typeof document === 'undefined') return;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+    const color = headerVisible ? THEME_COLORS[mode].surface : THEME_COLORS[mode].canvas;
+    meta.setAttribute('content', color);
+}
 
 function applyThemeAttribute(mode: ThemeMode) {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', mode);
+    applyThemeColorMeta(mode, isHeaderVisible.value);
 }
 
 function persistTheme(mode: ThemeMode) {
@@ -46,6 +67,11 @@ export function useTheme() {
         theme.value = mode;
         applyThemeAttribute(mode);
         persistTheme(mode);
+    };
+
+    const syncThemeColor = (headerVisible: boolean) => {
+        isHeaderVisible.value = headerVisible;
+        applyThemeColorMeta(theme.value, headerVisible);
     };
 
     const toggleTheme = (ev?: MouseEvent, onChanged?: (next: ThemeMode) => void) => {
@@ -113,6 +139,7 @@ export function useTheme() {
         isDark,
         initTheme,
         setTheme,
+        syncThemeColor,
         toggleTheme,
     };
 }

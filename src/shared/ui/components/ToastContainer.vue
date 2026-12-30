@@ -149,7 +149,7 @@
     @media (max-width: 768px) {
         .toast-stack {
             right: 12px;
-            bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+            bottom: calc(var(--mobile-dock-height) + var(--mobile-dock-bottom) + 14px);
             left: 12px;
             width: auto;
         }

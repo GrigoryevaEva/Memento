@@ -4,6 +4,10 @@
     --ui: 'Rubik', system-ui, -apple-system, sans-serif;
     --mono: 'Jost', sans-serif;
     --radius: 14px;
+    --mobile-header-height: calc(58px + env(safe-area-inset-top, 0px));
+    --mobile-dock-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px));
+    --mobile-dock-height: 66px;
+    --mobile-dock-clearance: calc(var(--mobile-dock-height) + var(--mobile-dock-bottom) + 12px);
 
     /* Light — Swiss Vermilion */
     --canvas: #f5f2eb;
@@ -384,7 +388,7 @@ body::before {
     padding: 12px 14px;
     color: var(--ink);
     font-family: var(--sans);
-    font-size: 0.98rem;
+    font-size: 1rem;
     background: var(--canvas);
     border: 2px solid var(--border);
     border-radius: 10px;
@@ -563,7 +567,7 @@ body::before {
     .empty-page-wrap {
         flex: 1 1 auto;
         min-height: 0;
-        padding: 8px 0;
+        padding: 8px 0 var(--mobile-dock-clearance);
     }
 }
 

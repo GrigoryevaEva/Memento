@@ -499,7 +499,7 @@
 
         .cards-page :deep(.empty-page-wrap),
         .empty-page-wrap {
-            padding: 6px 0;
+            padding: 6px 0 var(--mobile-dock-clearance);
         }
 
         .empty-box {
@@ -589,7 +589,7 @@
         }
 
         .cards-col {
-            padding-bottom: 68px;
+            padding-bottom: calc(var(--mobile-dock-clearance) + 12px);
         }
     }
 </style>

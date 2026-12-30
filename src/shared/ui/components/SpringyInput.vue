@@ -216,7 +216,7 @@
         padding: 12px 14px;
         color: var(--ink);
         font-family: var(--sans);
-        font-size: 0.96rem;
+        font-size: 1rem;
         font-weight: 400;
         line-height: 1.45;
         letter-spacing: normal;
@@ -249,7 +249,7 @@
         color: transparent;
         caret-color: var(--ink);
         font-family: var(--sans);
-        font-size: 0.96rem;
+        font-size: 1rem;
         font-weight: 400;
         line-height: 1.45;
         letter-spacing: normal;

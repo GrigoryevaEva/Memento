@@ -817,7 +817,7 @@
             height: 100%;
             max-height: 100%;
             min-height: 0;
-            padding: 10px 0 4px;
+            padding: 10px 0 var(--mobile-dock-clearance);
         }
 
         .rep-footer-controls {

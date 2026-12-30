@@ -262,15 +262,21 @@
     }
 
     .mobile-bottom-dock {
-        position: relative;
+        position: absolute;
+        right: 12px;
+        bottom: var(--mobile-dock-bottom);
+        left: 12px;
         z-index: 95;
         display: none;
-        flex: 0 0 auto;
-        width: 100%;
-        padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
-        background: var(--surface-glass);
-        border-top: 2px solid var(--border);
-        backdrop-filter: blur(16px);
+        width: auto;
+        max-width: 440px;
+        margin-inline: auto;
+        padding: 6px;
+        background-color: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 18px;
+        box-shadow: 4px 4px 0 var(--shadow);
+        touch-action: none;
     }
 
     .mobile-dock-inner {
@@ -287,7 +293,7 @@
         z-index: 0;
         background: var(--accent-3);
         border: 2px solid var(--border);
-        border-radius: 14px;
+        border-radius: 12px;
         transition:
             transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
             width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
@@ -315,7 +321,7 @@
         text-transform: uppercase;
         background: transparent;
         border: none;
-        border-radius: 14px;
+        border-radius: 12px;
         cursor: pointer;
 
         &.active {

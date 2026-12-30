@@ -31,6 +31,13 @@ export default defineConfig({
             },
         },
         {
+            name: 'iphone-16-pro-webkit',
+            use: {
+                ...devices['iPhone 15'],
+                viewport: { width: 402, height: 874 },
+            },
+        },
+        {
             name: 'pixel-7-chromium',
             use: {
                 ...devices['Pixel 7'],
