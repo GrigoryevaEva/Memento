@@ -115,9 +115,11 @@
             box-shadow 0.15s ease;
         cursor: pointer;
 
-        &:hover {
-            box-shadow: 7px 7px 0 var(--hover-shadow);
-            transform: translate(-2px, -2px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 7px 7px 0 var(--hover-shadow);
+                transform: translate(-2px, -2px);
+            }
         }
     }
 

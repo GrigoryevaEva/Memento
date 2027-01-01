@@ -599,9 +599,11 @@
 <style scoped lang="scss">
     .app-root {
         position: relative;
+        display: flex;
+        flex-direction: column;
         width: 100%;
         min-height: 100dvh;
-        padding-bottom: 108px;
+        padding-bottom: 24px;
         overflow-x: clip;
 
         &.guest-mode {
@@ -645,6 +647,10 @@
     .shell {
         position: relative;
         z-index: 2;
+        display: flex;
+        flex: 1 0 auto;
+        flex-direction: column;
+        width: 100%;
         max-width: 1200px;
         margin: 0 auto;
         padding: 18px 24px 0;
@@ -740,10 +746,12 @@
             color 0.15s ease;
         cursor: pointer;
 
-        &:hover {
-            color: var(--on-accent-3);
-            background: var(--accent-3);
-            transform: translateY(-1px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                color: var(--on-accent-3);
+                background: var(--accent-3);
+                transform: translateY(-1px);
+            }
         }
     }
 
@@ -821,9 +829,11 @@
             box-shadow 0.16s ease;
         cursor: pointer;
 
-        &:hover {
-            box-shadow: 2px 2px 0 var(--shadow);
-            transform: translateY(-1px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 2px 2px 0 var(--shadow);
+                transform: translateY(-1px);
+            }
         }
 
         &.morphed-out {
@@ -876,9 +886,11 @@
             color 0.15s ease;
         cursor: pointer;
 
-        &:hover {
-            color: var(--on-accent-2);
-            background: var(--accent-2);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                color: var(--on-accent-2);
+                background: var(--accent-2);
+            }
         }
     }
 
@@ -899,9 +911,11 @@
             opacity 0.18s ease;
         cursor: pointer;
 
-        &:hover {
-            background: var(--accent-3);
-            color: var(--on-accent-3);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                background: var(--accent-3);
+                color: var(--on-accent-3);
+            }
         }
 
         &.morphed-out {
@@ -950,10 +964,12 @@
             color 0.15s ease;
         cursor: pointer;
 
-        &:hover {
-            color: var(--on-accent-2);
-            background: var(--accent-2);
-            transform: translateY(-1px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                color: var(--on-accent-2);
+                background: var(--accent-2);
+                transform: translateY(-1px);
+            }
         }
     }
 
@@ -978,6 +994,9 @@
 
     .views-stage {
         position: relative;
+        display: flex;
+        flex: 1 0 auto;
+        flex-direction: column;
         width: 100%;
     }
 
@@ -1001,9 +1020,11 @@
             box-shadow 0.16s ease;
         cursor: pointer;
 
-        &:hover {
-            box-shadow: 5px 5px 0 var(--shadow);
-            transform: translate(-1px, -2px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 5px 5px 0 var(--shadow);
+                transform: translate(-1px, -2px);
+            }
         }
 
         &:active {

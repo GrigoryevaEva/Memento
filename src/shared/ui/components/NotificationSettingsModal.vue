@@ -3,6 +3,7 @@
 
     import {
         buildGoogleCalendarSubscribeUrl,
+        detectCalendarPlatform,
         usePushNotifications,
     } from '@/composables/usePushNotifications';
 
@@ -32,6 +33,7 @@
     const googleCalendarUrl = computed(() =>
         settings.value ? buildGoogleCalendarSubscribeUrl(settings.value.webcal_url) : '#'
     );
+    const calendarPlatform = computed(() => detectCalendarPlatform());
 
     const pushBlockedReason = computed<string | null>(() => {
         if (!settings.value || settings.value.push_enabled) return null;
@@ -242,13 +244,19 @@
 
                         <div class="calendar-actions-grid">
                             <a
-                                class="primary-btn link-btn"
+                                class="link-btn"
+                                :class="
+                                    calendarPlatform === 'apple' ? 'primary-btn' : 'secondary-btn'
+                                "
                                 :href="settings.webcal_url"
                             >
                                 Apple / iOS
                             </a>
                             <a
-                                class="secondary-btn link-btn"
+                                class="link-btn"
+                                :class="
+                                    calendarPlatform === 'google' ? 'primary-btn' : 'secondary-btn'
+                                "
                                 :href="googleCalendarUrl"
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -333,9 +341,11 @@
         border-radius: 50%;
         cursor: pointer;
 
-        &:hover {
-            color: var(--on-accent-2);
-            background: var(--accent-2);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                color: var(--on-accent-2);
+                background: var(--accent-2);
+            }
         }
     }
 

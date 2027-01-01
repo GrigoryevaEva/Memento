@@ -335,8 +335,10 @@
             background-color 0.16s ease;
         cursor: pointer;
 
-        &:hover:not(:disabled) {
-            background: var(--surface-soft);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background: var(--surface-soft);
+            }
         }
 
         &:active:not(:disabled) {

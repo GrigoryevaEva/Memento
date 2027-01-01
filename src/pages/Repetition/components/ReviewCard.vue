@@ -529,10 +529,12 @@
         background: var(--sp-yellow);
         box-shadow: 4px 4px 0 var(--btn-shadow);
 
-        &:hover:not(:disabled) {
-            background: var(--sp-yellow);
-            box-shadow: 6px 6px 0 var(--btn-shadow);
-            transform: translate(-2px, -2px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background: var(--sp-yellow);
+                box-shadow: 6px 6px 0 var(--btn-shadow);
+                transform: translate(-2px, -2px);
+            }
         }
 
         &:active:not(:disabled) {
@@ -547,10 +549,12 @@
         background: var(--accent-2);
         box-shadow: 4px 4px 0 var(--btn-shadow);
 
-        &:hover:not(:disabled) {
-            background: var(--accent-2);
-            box-shadow: 6px 6px 0 var(--btn-shadow);
-            transform: translate(-2px, -2px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background: var(--accent-2);
+                box-shadow: 6px 6px 0 var(--btn-shadow);
+                transform: translate(-2px, -2px);
+            }
         }
 
         &:active:not(:disabled) {

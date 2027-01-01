@@ -258,9 +258,11 @@
         cursor: pointer;
         overflow: hidden;
 
-        &:hover {
-            box-shadow: 9px 10px 0 var(--hover-shadow);
-            transform: translate(-3px, -4px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 9px 10px 0 var(--hover-shadow);
+                transform: translate(-3px, -4px);
+            }
         }
 
         &.dragging {
@@ -306,6 +308,7 @@
     }
 
     .bau-body {
+        position: relative;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -315,6 +318,7 @@
     }
 
     .bau-top-row {
+        position: relative;
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
@@ -324,6 +328,7 @@
 
     .bau-title {
         display: -webkit-box;
+        flex: 1 1 auto;
         min-width: 0;
         font-family: var(--display);
         font-size: 1rem;
@@ -333,14 +338,25 @@
         text-overflow: ellipsis;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
-        overflow-wrap: anywhere;
+        word-break: normal;
+        overflow-wrap: break-word;
+        hyphens: none;
     }
 
     .card-actions {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        z-index: 2;
         display: flex;
         flex-shrink: 0;
         gap: 6px;
+        padding: 4px 4px 4px 10px;
+        background: var(--surface);
+        border-radius: 10px;
+        box-shadow: -8px 0 10px var(--surface);
         opacity: 0;
+        pointer-events: none;
         transition: opacity 0.18s ease;
     }
 
@@ -349,9 +365,16 @@
         background: var(--accent-3);
     }
 
-    .bau-card:hover .card-actions,
     .bau-card:focus-within .card-actions {
         opacity: 1;
+        pointer-events: auto;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .bau-card:hover .card-actions {
+            opacity: 1;
+            pointer-events: auto;
+        }
     }
 
     .pill-row {
@@ -392,11 +415,23 @@
         }
 
         .card-actions {
+            position: static;
             grid-column: 2;
             grid-row: 1 / span 2;
             flex-direction: column;
             justify-content: center;
+            padding: 0;
+            background: transparent;
+            border-radius: 0;
+            box-shadow: none;
             opacity: 1;
+            pointer-events: auto;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .bau-title {
+            font-size: 0.94rem;
         }
     }
 </style>

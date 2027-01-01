@@ -142,7 +142,7 @@
 
 <template>
     <div
-        class="modal-backdrop"
+        class="modal-backdrop card-modal-backdrop"
         :class="{ visible: isBackdropVisible }"
         role="dialog"
         aria-modal="true"
@@ -206,7 +206,7 @@
                 </div>
 
                 <div
-                    class="f-row"
+                    class="f-row f-row-text"
                     :class="{ 'has-error': textError }"
                 >
                     <label for="cardText">ТЕКСТ ДЛЯ ЗАПОМИНАНИЯ</label>
@@ -334,11 +334,27 @@
     }
 
     @media (max-width: 768px) {
+        .card-modal-backdrop {
+            padding: max(12px, env(safe-area-inset-top, 0px)) 12px
+                max(12px, env(safe-area-inset-bottom, 0px));
+        }
+
         .card-dialog-box {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: calc(
+                100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+            );
+            max-height: calc(
+                100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+            );
             box-shadow: 6px 6px 0 var(--sp-bg, var(--shadow));
+            overflow: hidden;
         }
 
         .dialog-color-head {
+            flex-shrink: 0;
             padding: 15px 16px 13px;
 
             h2 {
@@ -347,7 +363,43 @@
         }
 
         .dialog-form-body {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            min-height: 0;
             padding: 16px;
+            overflow-y: auto;
+        }
+
+        .f-row {
+            flex-shrink: 0;
+        }
+
+        .f-row-text {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            min-height: 140px;
+
+            :deep(.springy-field) {
+                display: flex;
+                flex: 1 1 auto;
+                flex-direction: column;
+                min-height: 0;
+            }
+
+            :deep(.springy-native) {
+                flex: 1 1 auto;
+                height: 100%;
+                min-height: 110px;
+                resize: none;
+            }
+        }
+
+        .dialog-actions {
+            flex-shrink: 0;
+            margin-top: auto;
+            padding-top: 8px;
         }
     }
 </style>

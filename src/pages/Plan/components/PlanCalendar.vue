@@ -410,9 +410,11 @@
         font-size: 0.68rem;
         background: var(--accent-3);
 
-        &:hover:not(:disabled) {
-            background: var(--accent-3);
-            opacity: 0.9;
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background: var(--accent-3);
+                opacity: 0.9;
+            }
         }
     }
 
@@ -503,10 +505,12 @@
         &.interactive {
             cursor: pointer;
 
-            &:hover {
-                z-index: 2;
-                box-shadow: 2px 2px 0 var(--shadow);
-                transform: scale(1.22);
+            @media (hover: hover) and (pointer: fine) {
+                &:hover {
+                    z-index: 2;
+                    box-shadow: 2px 2px 0 var(--shadow);
+                    transform: scale(1.22);
+                }
             }
         }
 

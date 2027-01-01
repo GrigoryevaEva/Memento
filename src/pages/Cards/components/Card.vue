@@ -342,9 +342,11 @@
             box-shadow 0.22s ease,
             transform 0.16s ease;
 
-        &:hover {
-            box-shadow: 7px 7px 0 var(--hover-shadow);
-            transform: translate(-1px, -2px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 7px 7px 0 var(--hover-shadow);
+                transform: translate(-1px, -2px);
+            }
         }
 
         &.expanded {
@@ -448,9 +450,11 @@
             box-shadow 0.14s ease;
         cursor: pointer;
 
-        &:hover {
-            box-shadow: 3px 3px 0 var(--shadow);
-            transform: translate(-1px, -1px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 3px 3px 0 var(--shadow);
+                transform: translate(-1px, -1px);
+            }
         }
 
         &:active {
@@ -475,9 +479,14 @@
         transition: opacity 0.18s ease;
     }
 
-    .b-item:hover .card-actions,
     .b-item:focus-within .card-actions {
         opacity: 1;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .b-item:hover .card-actions {
+            opacity: 1;
+        }
     }
 
     /* Typewriter reveal */
@@ -565,9 +574,11 @@
             opacity 0.14s ease;
         cursor: pointer;
 
-        &:hover {
-            box-shadow: 3px 3px 0 var(--shadow);
-            transform: translate(-1px, -1px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 3px 3px 0 var(--shadow);
+                transform: translate(-1px, -1px);
+            }
         }
 
         &:active {

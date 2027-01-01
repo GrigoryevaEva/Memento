@@ -123,8 +123,10 @@
     .main {
         background-color: var(--bg-purple-400);
 
-        &:hover:not(:disabled) {
-            background-color: var(--bg-purple-500);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background-color: var(--bg-purple-500);
+            }
         }
 
         .icon,
@@ -137,8 +139,10 @@
         background-color: var(--bg-blue-100);
         border-radius: var(--radius-full);
 
-        &:hover:not(:disabled) {
-            background-color: var(--bg-blue-200);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background-color: var(--bg-blue-200);
+            }
         }
 
         .icon,
@@ -151,8 +155,10 @@
         background-color: var(--bg-red-100);
         border-radius: var(--radius-full);
 
-        &:hover:not(:disabled) {
-            background-color: var(--bg-red-200);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background-color: var(--bg-red-200);
+            }
         }
 
         .icon,
@@ -165,8 +171,10 @@
         background-color: var(--bg-green-100);
         border-radius: var(--radius-full);
 
-        &:hover:not(:disabled) {
-            background-color: var(--bg-green-200);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background-color: var(--bg-green-200);
+            }
         }
 
         .icon,
@@ -179,8 +187,10 @@
         border-radius: var(--radius-full);
         background-color: transparent;
 
-        &:hover:not(:disabled) {
-            background-color: var(--bg-purple-50);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                background-color: var(--bg-purple-50);
+            }
         }
 
         .icon,

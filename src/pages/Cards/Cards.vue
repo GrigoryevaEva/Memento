@@ -289,9 +289,9 @@
 <style scoped lang="scss">
     .cards-page {
         display: flex;
+        flex: 1 0 auto;
         flex-direction: column;
         width: 100%;
-        min-height: calc(100dvh - 300px);
     }
 
     .cards-page :deep(.empty-page-wrap),

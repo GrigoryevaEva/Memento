@@ -124,8 +124,10 @@
         opacity: 0.8;
         cursor: pointer;
 
-        &:hover {
-            opacity: 1;
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                opacity: 1;
+            }
         }
     }
 

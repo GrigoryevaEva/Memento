@@ -120,13 +120,18 @@
             align-items: center;
         }
 
-        &:hover {
-            box-shadow: var(--shadow-lg);
-        }
-
-        &:hover .buttonsContainer,
         &:focus-within .buttonsContainer {
             opacity: 1;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: var(--shadow-lg);
+            }
+
+            &:hover .buttonsContainer {
+                opacity: 1;
+            }
         }
     }
 </style>

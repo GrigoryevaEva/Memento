@@ -36,6 +36,31 @@ export function detectIosNeedsStandalone(): boolean {
     return !isStandalone;
 }
 
+export type CalendarPlatform = 'apple' | 'google' | 'other';
+
+export function detectCalendarPlatform(
+    userAgent?: string,
+    maxTouchPoints?: number
+): CalendarPlatform {
+    const ua = userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent || '' : '');
+    const touchPoints =
+        maxTouchPoints ??
+        (typeof navigator !== 'undefined' && typeof navigator.maxTouchPoints === 'number'
+            ? navigator.maxTouchPoints
+            : 0);
+
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+        return 'apple';
+    }
+    if (/Macintosh|Mac OS X/i.test(ua) || (/Mac/i.test(ua) && touchPoints > 1)) {
+        return 'apple';
+    }
+    if (/Android|CrOS/i.test(ua)) {
+        return 'google';
+    }
+    return 'other';
+}
+
 export function buildGoogleCalendarSubscribeUrl(webcalUrl: string): string {
     return `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl)}`;
 }

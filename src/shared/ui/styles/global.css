@@ -190,9 +190,11 @@ body::before {
     cursor: pointer;
 }
 
-.btn-block:hover:not(:disabled) {
-    box-shadow: 6px 6px 0 var(--btn-shadow);
-    transform: translate(-2px, -2px);
+@media (hover: hover) and (pointer: fine) {
+    .btn-block:hover:not(:disabled) {
+        box-shadow: 6px 6px 0 var(--btn-shadow);
+        transform: translate(-2px, -2px);
+    }
 }
 
 .btn-block:active:not(:disabled) {
@@ -227,9 +229,11 @@ body::before {
     cursor: pointer;
 }
 
-.btn-outline:hover:not(:disabled) {
-    background: var(--surface-soft);
-    transform: translate(-1px, -1px);
+@media (hover: hover) and (pointer: fine) {
+    .btn-outline:hover:not(:disabled) {
+        background: var(--surface-soft);
+        transform: translate(-1px, -1px);
+    }
 }
 
 .btn-outline:disabled {
@@ -253,15 +257,17 @@ body::before {
     cursor: pointer;
 }
 
-.icon-act:hover:not(:disabled) {
-    color: var(--on-accent-3);
-    background: var(--accent-3);
-    transform: translateY(-1px);
-}
+@media (hover: hover) and (pointer: fine) {
+    .icon-act:hover:not(:disabled) {
+        color: var(--on-accent-3);
+        background: var(--accent-3);
+        transform: translateY(-1px);
+    }
 
-.icon-act.del:hover:not(:disabled) {
-    color: var(--on-accent-2);
-    background: var(--accent-2);
+    .icon-act.del:hover:not(:disabled) {
+        color: var(--on-accent-2);
+        background: var(--accent-2);
+    }
 }
 
 .pill {
@@ -523,11 +529,12 @@ body::before {
 
 .empty-page-wrap {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     width: 100%;
-    min-height: calc(100dvh - 320px);
+    min-height: 0;
 }
 
 @media (max-width: 768px) {

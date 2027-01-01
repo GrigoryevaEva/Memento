@@ -167,6 +167,9 @@
 
 <style scoped lang="scss">
     .sections-page {
+        display: flex;
+        flex: 1 0 auto;
+        flex-direction: column;
         width: 100%;
     }
 

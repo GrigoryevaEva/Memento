@@ -570,11 +570,13 @@
             right: -19px;
         }
 
-        &:hover:not(:disabled) {
-            color: var(--on-accent-3);
-            background: var(--accent-3);
-            box-shadow: 4px 4px 0 var(--shadow);
-            transform: translateY(-50%) scale(1.08);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                color: var(--on-accent-3);
+                background: var(--accent-3);
+                box-shadow: 4px 4px 0 var(--shadow);
+                transform: translateY(-50%) scale(1.08);
+            }
         }
 
         &:active:not(:disabled) {
@@ -641,9 +643,11 @@
             transform 0.14s ease,
             background-color 0.16s ease;
 
-        &:hover {
-            background: var(--surface-soft);
-            transform: translateY(-1px);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                background: var(--surface-soft);
+                transform: translateY(-1px);
+            }
         }
     }
 

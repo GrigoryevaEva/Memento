@@ -541,11 +541,18 @@
             transform 0.14s ease;
         cursor: pointer;
 
-        &:hover,
         &.active {
             background: var(--canvas);
             box-shadow: inset 3px 0 0 var(--accent-3);
             transform: translateX(3px);
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                background: var(--canvas);
+                box-shadow: inset 3px 0 0 var(--accent-3);
+                transform: translateX(3px);
+            }
         }
     }
 

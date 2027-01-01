@@ -346,8 +346,10 @@
             box-shadow 0.15s ease;
         cursor: pointer;
 
-        &:hover {
-            transform: scale(1.08);
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                transform: scale(1.08);
+            }
         }
 
         &.selected {

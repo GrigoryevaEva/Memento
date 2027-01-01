@@ -9,6 +9,7 @@ import { NotificationApi, type NotificationSettingsDTO } from '@/api';
 
 import {
     buildGoogleCalendarSubscribeUrl,
+    detectCalendarPlatform,
     detectIosNeedsStandalone,
     urlBase64ToUint8Array,
     usePushNotifications,
@@ -51,6 +52,35 @@ describe('usePushNotifications helpers', () => {
             value: originalUA,
             configurable: true,
         });
+    });
+
+    it('detects calendar platform accurately across OSes', () => {
+        expect(
+            detectCalendarPlatform(
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0'
+            )
+        ).toBe('other');
+        expect(
+            detectCalendarPlatform(
+                'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0'
+            )
+        ).toBe('other');
+        expect(
+            detectCalendarPlatform(
+                'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15'
+            )
+        ).toBe('apple');
+        expect(
+            detectCalendarPlatform(
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15'
+            )
+        ).toBe('apple');
+        expect(
+            detectCalendarPlatform(
+                'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0.0.0'
+            )
+        ).toBe('google');
+        expect(detectCalendarPlatform('')).toBe('other');
     });
 });
 
@@ -120,5 +150,65 @@ describe('usePushNotifications composable & modal', () => {
 
         const googleLink = wrapper.find('a[href^="https://calendar.google.com/"]');
         expect(googleLink.exists()).toBe(true);
+    });
+
+    it('does not highlight Apple/iOS on Windows and highlights matching platform on iOS/Android', async () => {
+        vi.spyOn(NotificationApi, 'getSettings').mockResolvedValue(mockSettings);
+        const originalUA = navigator.userAgent;
+
+        try {
+            Object.defineProperty(navigator, 'userAgent', {
+                value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0',
+                configurable: true,
+            });
+            const winWrapper = mount(NotificationSettingsModal, {
+                global: { stubs: { Teleport: true } },
+            });
+            await (winWrapper.vm as unknown as { open: () => Promise<void> }).open();
+            await winWrapper.vm.$nextTick();
+
+            expect(winWrapper.find('a[href^="webcal://"]').classes()).toContain('secondary-btn');
+            expect(winWrapper.find('a[href^="webcal://"]').classes()).not.toContain('primary-btn');
+            expect(winWrapper.find('a[href^="https://calendar.google.com/"]').classes()).toContain(
+                'secondary-btn'
+            );
+
+            Object.defineProperty(navigator, 'userAgent', {
+                value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
+                configurable: true,
+            });
+            const iosWrapper = mount(NotificationSettingsModal, {
+                global: { stubs: { Teleport: true } },
+            });
+            await (iosWrapper.vm as unknown as { open: () => Promise<void> }).open();
+            await iosWrapper.vm.$nextTick();
+
+            expect(iosWrapper.find('a[href^="webcal://"]').classes()).toContain('primary-btn');
+            expect(iosWrapper.find('a[href^="https://calendar.google.com/"]').classes()).toContain(
+                'secondary-btn'
+            );
+
+            Object.defineProperty(navigator, 'userAgent', {
+                value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0.0.0',
+                configurable: true,
+            });
+            const androidWrapper = mount(NotificationSettingsModal, {
+                global: { stubs: { Teleport: true } },
+            });
+            await (androidWrapper.vm as unknown as { open: () => Promise<void> }).open();
+            await androidWrapper.vm.$nextTick();
+
+            expect(androidWrapper.find('a[href^="webcal://"]').classes()).toContain(
+                'secondary-btn'
+            );
+            expect(
+                androidWrapper.find('a[href^="https://calendar.google.com/"]').classes()
+            ).toContain('primary-btn');
+        } finally {
+            Object.defineProperty(navigator, 'userAgent', {
+                value: originalUA,
+                configurable: true,
+            });
+        }
     });
 });
