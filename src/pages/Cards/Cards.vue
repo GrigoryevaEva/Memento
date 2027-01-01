@@ -2,6 +2,8 @@
     import { computed, nextTick, onMounted, ref, watch } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
 
+    import { useMediaQuery } from '@vueuse/core';
+
     import { HOME_PATH } from '@/app/routing/constants';
 
     import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
@@ -56,6 +58,36 @@
     );
     const highlightedCardId = ref<string | null>(null);
     const cardsColRef = ref<HTMLElement | null>(null);
+    const isSingleColumn = useMediaQuery('(max-width: 860px)');
+    const expandedCardIds = ref<Set<string>>(new Set(openCardId.value ? [openCardId.value] : []));
+
+    const indexedCards = computed(() => sectionCards.value.map((card, index) => ({ card, index })));
+    const leftColumnCards = computed(() => indexedCards.value.filter((_, idx) => idx % 2 === 0));
+    const rightColumnCards = computed(() => indexedCards.value.filter((_, idx) => idx % 2 === 1));
+
+    const isCardExpanded = (cardId: string) => expandedCardIds.value.has(cardId);
+
+    const handleToggleCardExpand = (cardId: string) => {
+        const next = new Set(expandedCardIds.value);
+        if (next.has(cardId)) {
+            next.delete(cardId);
+        } else {
+            next.add(cardId);
+        }
+        expandedCardIds.value = next;
+    };
+
+    watch(sectionId, () => {
+        expandedCardIds.value = new Set(openCardId.value ? [openCardId.value] : []);
+    });
+
+    watch(openCardId, (targetId) => {
+        if (targetId && !expandedCardIds.value.has(targetId)) {
+            const next = new Set(expandedCardIds.value);
+            next.add(targetId);
+            expandedCardIds.value = next;
+        }
+    });
 
     const scrollToOpenCard = async () => {
         const targetId = openCardId.value;
@@ -260,17 +292,49 @@
             v-else
             ref="cardsColRef"
             class="cards-col"
+            :class="{ 'cards-col--single': isSingleColumn }"
         >
-            <CardItem
-                v-for="(card, index) in sectionCards"
-                :key="card.id"
-                :card="card"
-                :index="index"
-                :section-color="section.color"
-                :initial-expanded="openCardId === card.id"
-                :is-highlighted="highlightedCardId === card.id"
-                :when-get-update-card="handleOpenUpdateModal"
-            />
+            <template v-if="isSingleColumn">
+                <CardItem
+                    v-for="{ card, index } in indexedCards"
+                    :key="card.id"
+                    :card="card"
+                    :index="index"
+                    :section-color="section.color"
+                    :expanded="isCardExpanded(card.id)"
+                    :is-highlighted="highlightedCardId === card.id"
+                    :when-get-update-card="handleOpenUpdateModal"
+                    @toggle-expand="handleToggleCardExpand(card.id)"
+                />
+            </template>
+            <template v-else>
+                <div class="cards-column">
+                    <CardItem
+                        v-for="{ card, index } in leftColumnCards"
+                        :key="card.id"
+                        :card="card"
+                        :index="index"
+                        :section-color="section.color"
+                        :expanded="isCardExpanded(card.id)"
+                        :is-highlighted="highlightedCardId === card.id"
+                        :when-get-update-card="handleOpenUpdateModal"
+                        @toggle-expand="handleToggleCardExpand(card.id)"
+                    />
+                </div>
+                <div class="cards-column">
+                    <CardItem
+                        v-for="{ card, index } in rightColumnCards"
+                        :key="card.id"
+                        :card="card"
+                        :index="index"
+                        :section-color="section.color"
+                        :expanded="isCardExpanded(card.id)"
+                        :is-highlighted="highlightedCardId === card.id"
+                        :when-get-update-card="handleOpenUpdateModal"
+                        @toggle-expand="handleToggleCardExpand(card.id)"
+                    />
+                </div>
+            </template>
         </div>
 
         <Teleport to="body">
@@ -449,6 +513,17 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: start;
         gap: 18px;
+    }
+
+    .cards-col--single {
+        grid-template-columns: 1fr;
+    }
+
+    .cards-column {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        min-width: 0;
     }
 
     @media (max-width: 860px) {

@@ -18,6 +18,7 @@
         card: Card;
         index?: number;
         sectionColor?: SectionColor;
+        expanded?: boolean;
         initialExpanded?: boolean;
         isHighlighted?: boolean;
         whenGetUpdateCard: (card: Card, trigger?: HTMLElement | null) => void;
@@ -26,14 +27,22 @@
     const props = withDefaults(defineProps<Props>(), {
         index: 0,
         sectionColor: 'blue',
+        expanded: undefined,
         initialExpanded: false,
         isHighlighted: false,
     });
 
+    const emit = defineEmits<{
+        'toggle-expand': [];
+    }>();
+
     const cardStore = useCardStore();
     const router = useRouter();
-    const isExpanded = ref(props.initialExpanded);
-    const typedText = ref(props.initialExpanded ? props.card.text : '');
+    const localExpanded = ref(props.initialExpanded);
+    const isExpanded = computed(() =>
+        props.expanded !== undefined ? props.expanded : localExpanded.value
+    );
+    const typedText = ref(isExpanded.value ? props.card.text : '');
     const isTyping = ref(false);
     let rafId: number | null = null;
 
@@ -90,12 +99,19 @@
     watch(
         () => props.initialExpanded,
         (val) => {
-            if (val && !isExpanded.value) {
-                isExpanded.value = true;
-                startTyping(props.card.text);
+            if (props.expanded === undefined && val && !localExpanded.value) {
+                localExpanded.value = true;
             }
         }
     );
+
+    watch(isExpanded, (val, oldVal) => {
+        if (val && !oldVal) {
+            startTyping(props.card.text);
+        } else if (!val && oldVal) {
+            stopTyping();
+        }
+    });
 
     watch(
         () => props.card.text,
@@ -157,12 +173,11 @@
     });
 
     const toggleExpand = () => {
-        isExpanded.value = !isExpanded.value;
-        if (isExpanded.value) {
-            startTyping(props.card.text);
-        } else {
-            stopTyping();
+        if (props.expanded !== undefined) {
+            emit('toggle-expand');
+            return;
         }
+        localExpanded.value = !localExpanded.value;
     };
 
     const handleEdit = (e: MouseEvent) => {

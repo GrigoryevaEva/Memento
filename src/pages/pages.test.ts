@@ -401,4 +401,93 @@ describe('Page components', () => {
         );
         expect(emptyCardsWrapper.find('.new-card-btn').exists()).toBe(true);
     });
+
+    it('Cards page distributes cards into two independent columns on desktop and preserves expanded state on mobile switch', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        const authStore = useAuthStore();
+        authStore.isInitialized = true;
+        authStore.user = {
+            id: 'u1',
+            email: 'test@example.com',
+            createdAt: 1_750_000_000_000,
+        };
+
+        let isMobileMatches = false;
+        const mediaListeners = new Set<(e: MediaQueryListEvent) => void>();
+        vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+            matches: query.includes('max-width: 860px') ? isMobileMatches : false,
+            media: query,
+            onchange: null,
+            addListener: (cb: (e: MediaQueryListEvent) => void) => mediaListeners.add(cb),
+            removeListener: (cb: (e: MediaQueryListEvent) => void) => mediaListeners.delete(cb),
+            addEventListener: (_: string, cb: EventListenerOrEventListenerObject) => {
+                if (typeof cb === 'function')
+                    mediaListeners.add(cb as (e: MediaQueryListEvent) => void);
+            },
+            removeEventListener: (_: string, cb: EventListenerOrEventListenerObject) => {
+                if (typeof cb === 'function')
+                    mediaListeners.delete(cb as (e: MediaQueryListEvent) => void);
+            },
+            dispatchEvent: () => true,
+        }));
+
+        const cards: Card[] = [
+            dueCard1,
+            dueCard2,
+            {
+                ...dueCard1,
+                id: 'c3',
+                name: 'Third',
+                text: 'Третья карточка',
+            },
+            {
+                ...dueCard2,
+                id: 'c4',
+                name: 'Fourth',
+                text: 'Длинный текст четвёртой карточки',
+            },
+        ];
+
+        useSectionStore().setSections([demoSection]);
+        useCardStore().setCards(cards);
+        await router.push('/sections/s1/cards');
+        await router.isReady();
+
+        const wrapper = mount(CardsPage, {
+            global: { plugins: [pinia, router], stubs: { Teleport: true } },
+        });
+
+        // Desktop: 2 independent columns with parity distribution (01, 03 | 02, 04)
+        const columns = wrapper.findAll('.cards-column');
+        expect(columns).toHaveLength(2);
+        expect(columns[0]!.findAll('.spine-num').map((el) => el.text())).toEqual(['01', '03']);
+        expect(columns[1]!.findAll('.spine-num').map((el) => el.text())).toEqual(['02', '04']);
+
+        // Expand card 04 in right column
+        const fourthCard = wrapper.find('[data-card-id="c4"]');
+        await fourthCard.find('.reveal-toggle-btn').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-card-id="c4"]').classes()).toContain('expanded');
+
+        // Switch to single-column mobile layout (<= 860px)
+        isMobileMatches = true;
+        mediaListeners.forEach((cb) =>
+            cb({ matches: true, media: '(max-width: 860px)' } as MediaQueryListEvent)
+        );
+        await flushPromises();
+
+        expect(wrapper.findAll('.cards-column')).toHaveLength(0);
+        expect(wrapper.findAll('.spine-num').map((el) => el.text())).toEqual([
+            '01',
+            '02',
+            '03',
+            '04',
+        ]);
+        expect(wrapper.find('[data-card-id="c4"]').classes()).toContain('expanded');
+        expect(wrapper.find('[data-card-id="c4"] .type-body').text()).toContain(
+            'Длинный текст четвёртой карточки'
+        );
+    });
 });
