@@ -46,6 +46,7 @@
         for (const id of sessionQueue.value) {
             const found = cardStore.getCardById(id);
             if (!found) continue;
+            if (cardStore.isCardHidden(found)) continue;
             if (hideNewCards.value && found.repeatInfo.level === FIRST_LEVEL) continue;
             result.push(found);
         }
@@ -104,7 +105,9 @@
     const focusTargetCard = (cardId: string | null) => {
         if (!cardId) return;
         const card = cardStore.getCardById(cardId);
-        if (!card || !isCardDueForRepetition(card, Date.now())) return;
+        if (!card || cardStore.isCardHidden(card) || !isCardDueForRepetition(card, Date.now())) {
+            return;
+        }
 
         if (!sessionQueue.value.includes(cardId)) {
             sessionQueue.value = [cardId, ...sessionQueue.value];

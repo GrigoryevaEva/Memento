@@ -119,6 +119,7 @@ describe('Pinia stores', () => {
             total: 2,
             newCount: 1,
             overdueCount: 1,
+            hiddenCount: 0,
         });
     });
 
@@ -195,6 +196,49 @@ describe('Pinia stores', () => {
 
         expect(cardStore.dueCards).toEqual([]);
         expect(cardStore.plannedCards.map((c) => c.id)).toEqual(['card-3']);
+    });
+
+    it('excludes individually hidden cards from dueCards, plannedCards and active section stats, and toggles via API', async () => {
+        const sectionStore = useSectionStore();
+        const cardStore = useCardStore();
+
+        sectionStore.setSections([{ ...sectionA, isHiddenFromReview: false }]);
+        const hiddenDueCard: Card = {
+            ...card1,
+            id: 'card-hidden-new',
+            isHiddenFromReview: true,
+        };
+        const hiddenScheduledCard: Card = {
+            ...card2,
+            id: 'card-hidden-sched',
+            isHiddenFromReview: true,
+            repeatInfo: { level: 4, nextRepeat: Date.now() + 86_400_000 },
+        };
+        const visibleScheduledCard: Card = {
+            ...card2,
+            id: 'card-visible-sched',
+            isHiddenFromReview: false,
+            repeatInfo: { level: 3, nextRepeat: Date.now() + 3_600_000 },
+        };
+        cardStore.setCards([hiddenDueCard, hiddenScheduledCard, visibleScheduledCard]);
+
+        expect(cardStore.dueCards).toEqual([]);
+        expect(cardStore.plannedCards.map((c) => c.id)).toEqual(['card-visible-sched']);
+        expect(cardStore.getSectionStats('sec-a')).toEqual({
+            total: 3,
+            newCount: 0,
+            overdueCount: 0,
+            hiddenCount: 2,
+        });
+
+        const updateSpy = vi.spyOn(CardApi, 'updateCard').mockResolvedValueOnce({
+            ...visibleScheduledCard,
+            isHiddenFromReview: true,
+        });
+        const updated = await cardStore.toggleCardHidden('card-visible-sched');
+        expect(updateSpy).toHaveBeenCalledWith('card-visible-sched', { isHiddenFromReview: true });
+        expect(updated?.isHiddenFromReview).toBe(true);
+        expect(cardStore.plannedCards).toEqual([]);
     });
 
     it('flushes pending card and section deletes immediately with keepalive on app background/unload', async () => {

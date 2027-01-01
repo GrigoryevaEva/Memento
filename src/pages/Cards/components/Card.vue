@@ -12,7 +12,7 @@
         LAST_LEVEL,
         type SectionColor,
     } from '@/domain';
-    import { useCardStore } from '@/stores';
+    import { useCardStore, useSectionStore } from '@/stores';
 
     interface Props {
         card: Card;
@@ -37,6 +37,7 @@
     }>();
 
     const cardStore = useCardStore();
+    const sectionStore = useSectionStore();
     const router = useRouter();
     const localExpanded = ref(props.initialExpanded);
     const isExpanded = computed(() =>
@@ -128,16 +129,24 @@
     });
 
     const status = computed(() => cardStore.getCardStatus(props.card));
+    const isCardHidden = computed(() => Boolean(props.card.isHiddenFromReview));
+    const isSectionHidden = computed(() => sectionStore.isSectionHidden(props.card.sectionId));
+    const isHiddenFromReview = computed(() => isCardHidden.value || isSectionHidden.value);
     const isNewCard = computed(() => props.card.repeatInfo.level === 0);
-    const canReviewNow = computed(() => status.value === 'ready' || status.value === 'overdue');
+    const canReviewNow = computed(
+        () => !isHiddenFromReview.value && (status.value === 'ready' || status.value === 'overdue')
+    );
 
     const statusClass = computed(() => {
+        if (isHiddenFromReview.value) return 'muted-pill';
         if (status.value === 'overdue') return 'overdue';
         if (status.value === 'ready') return 'ready';
         return 'ok';
     });
 
     const statusText = computed(() => {
+        if (isCardHidden.value) return 'Скрыта от повторения';
+        if (isSectionHidden.value) return 'Раздел скрыт';
         if (status.value === 'ready') {
             return props.card.repeatInfo.level === 0 ? 'Новая' : 'Готова к повторению';
         }
@@ -185,6 +194,10 @@
         props.whenGetUpdateCard(props.card, trigger);
     };
 
+    const handleToggleHidden = () => {
+        void cardStore.toggleCardHidden(props.card.id);
+    };
+
     const handleDelete = () => cardStore.deleteCardWithUndo(props.card.id);
 
     const handleGoToRepetition = () => {
@@ -198,7 +211,11 @@
 <template>
     <article
         class="b-item"
-        :class="{ expanded: isExpanded, highlighted: isHighlighted }"
+        :class="{
+            expanded: isExpanded,
+            highlighted: isHighlighted,
+            'is-hidden-review': isHiddenFromReview,
+        }"
         :data-card-id="card.id"
     >
         <div
@@ -231,6 +248,64 @@
                     </span>
 
                     <div class="card-actions">
+                        <button
+                            type="button"
+                            class="icon-act"
+                            :class="{ active: isCardHidden }"
+                            :title="
+                                isCardHidden
+                                    ? 'Вернуть карточку в повторение'
+                                    : 'Скрыть карточку от повторения'
+                            "
+                            :aria-label="
+                                isCardHidden
+                                    ? 'Вернуть карточку в повторение'
+                                    : 'Скрыть карточку от повторения'
+                            "
+                            :aria-pressed="isCardHidden"
+                            @click="handleToggleHidden"
+                        >
+                            <svg
+                                v-if="isCardHidden"
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.3"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"
+                                />
+                                <path
+                                    d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"
+                                />
+                                <line
+                                    x1="1"
+                                    y1="1"
+                                    x2="23"
+                                    y2="23"
+                                />
+                            </svg>
+                            <svg
+                                v-else
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.3"
+                                aria-hidden="true"
+                            >
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="3"
+                                />
+                            </svg>
+                        </button>
                         <button
                             type="button"
                             class="icon-act"
@@ -374,6 +449,11 @@
                 0 0 0 3px var(--accent-3),
                 7px 7px 0 var(--shadow);
         }
+
+        &.is-hidden-review {
+            opacity: 0.72;
+            border-style: dashed;
+        }
     }
 
     .b-item-spine {
@@ -492,6 +572,16 @@
         gap: 6px;
         opacity: 0;
         transition: opacity 0.18s ease;
+    }
+
+    .icon-act.active {
+        color: var(--on-accent-3);
+        background: var(--accent-3);
+    }
+
+    .muted-pill {
+        color: var(--muted);
+        border-style: dashed;
     }
 
     .b-item:focus-within .card-actions {

@@ -60,6 +60,7 @@ export interface Card {
     text: string;
     createdAt: number;
     forgetCount: number;
+    isHiddenFromReview?: boolean;
     repeatInfo: RepeatInfo;
 }
 
@@ -68,6 +69,7 @@ export interface CreateCardPayload {
     name: string;
     text: string;
     forgetCount?: number;
+    isHiddenFromReview?: boolean;
     repeatInfo?: RepeatInfo;
 }
 
@@ -76,5 +78,6 @@ export interface UpdateCardPayload {
     name?: string;
     text?: string;
     forgetCount?: number;
+    isHiddenFromReview?: boolean;
     repeatInfo?: RepeatInfo;
 }

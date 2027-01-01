@@ -39,6 +39,7 @@ export interface CardDTO {
     text: string;
     created_at: number;
     forget_count: number;
+    is_hidden_from_review?: boolean;
     repeat_info: RepeatInfoDTO;
 }
 
@@ -67,6 +68,7 @@ export interface CreateCardDTO {
     name: string;
     text: string;
     forget_count: number;
+    is_hidden_from_review?: boolean;
     repeat_info: RepeatInfoDTO;
 }
 
@@ -75,6 +77,7 @@ export interface UpdateCardDTO {
     name?: string;
     text?: string;
     forget_count?: number;
+    is_hidden_from_review?: boolean;
     repeat_info?: RepeatInfoDTO;
 }
 

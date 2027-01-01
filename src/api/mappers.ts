@@ -104,6 +104,7 @@ export function mapCardFromDTO(dto: CardDTO): Card {
         text: dto.text,
         createdAt: toMsTimestamp(dto.created_at),
         forgetCount: dto.forget_count,
+        isHiddenFromReview: Boolean(dto.is_hidden_from_review),
         repeatInfo: {
             level: clampCardLevel(dto.repeat_info.level),
             nextRepeat: toMsTimestamp(dto.repeat_info.next_repeat_at),
@@ -131,7 +132,7 @@ export function mapSectionsWithCardsFromDTO(rawSections: SectionDTO[]): {
 }
 
 export function mapCreateCardToDTO(payload: CreateCardPayload): CreateCardDTO {
-    return {
+    const dto: CreateCardDTO = {
         section_id: payload.sectionId,
         name: payload.name,
         text: payload.text,
@@ -141,6 +142,10 @@ export function mapCreateCardToDTO(payload: CreateCardPayload): CreateCardDTO {
             next_repeat_at: toApiTimestamp(payload.repeatInfo?.nextRepeat ?? 0),
         },
     };
+    if (payload.isHiddenFromReview !== undefined) {
+        dto.is_hidden_from_review = payload.isHiddenFromReview;
+    }
+    return dto;
 }
 
 export function mapUpdateCardToDTO(payload: UpdateCardPayload): UpdateCardDTO {
@@ -150,6 +155,9 @@ export function mapUpdateCardToDTO(payload: UpdateCardPayload): UpdateCardDTO {
     if (payload.name !== undefined) dto.name = payload.name;
     if (payload.text !== undefined) dto.text = payload.text;
     if (payload.forgetCount !== undefined) dto.forget_count = payload.forgetCount;
+    if (payload.isHiddenFromReview !== undefined) {
+        dto.is_hidden_from_review = payload.isHiddenFromReview;
+    }
     if (payload.repeatInfo !== undefined) {
         dto.repeat_info = {
             level: payload.repeatInfo.level,

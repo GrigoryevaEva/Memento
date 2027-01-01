@@ -490,4 +490,55 @@ describe('Page components', () => {
             'Длинный текст четвёртой карточки'
         );
     });
+
+    it('toggles individual card hiding on Cards page and blocks hidden card from Repetition', async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const router = createAppRouter(createMemoryHistory());
+        const authStore = useAuthStore();
+        authStore.isInitialized = true;
+        authStore.user = {
+            id: 'u1',
+            email: 'test@example.com',
+            createdAt: 1_750_000_000_000,
+        };
+
+        useSectionStore().setSections([demoSection]);
+        useCardStore().setCards([dueCard1, dueCard2]);
+
+        await router.push('/sections/s1/cards');
+        await router.isReady();
+
+        const updateSpy = vi.spyOn(CardApi, 'updateCard').mockResolvedValueOnce({
+            ...dueCard1,
+            isHiddenFromReview: true,
+        });
+
+        const cardsWrapper = mount(CardsPage, {
+            global: { plugins: [pinia, router], stubs: { Teleport: true } },
+        });
+        await flushPromises();
+
+        const firstCard = cardsWrapper.find('[data-card-id="c1"]');
+        expect(firstCard.find('.review-jump-btn').exists()).toBe(true);
+
+        await firstCard.find('button[aria-label="Скрыть карточку от повторения"]').trigger('click');
+        await flushPromises();
+
+        expect(updateSpy).toHaveBeenCalledWith('c1', { isHiddenFromReview: true });
+        expect(firstCard.classes()).toContain('is-hidden-review');
+        expect(firstCard.text()).toContain('Скрыта от повторения');
+        expect(firstCard.find('.review-jump-btn').exists()).toBe(false);
+        expect(cardsWrapper.find('.hero-pills').text()).toContain('Скрыто: 1');
+
+        // Direct link to Repetition for hidden card c1 must NOT focus c1
+        await router.push({ path: '/repetition', query: { cardId: 'c1' } });
+        await router.isReady();
+        const repWrapper = mount(RepetitionPage, {
+            global: { plugins: [pinia, router] },
+        });
+        await flushPromises();
+        expect(repWrapper.text()).toContain('Book');
+        expect(repWrapper.text()).not.toContain('Apple');
+    });
 });

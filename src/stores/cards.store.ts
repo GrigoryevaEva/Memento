@@ -25,6 +25,7 @@ export interface SectionCardStats {
     total: number;
     newCount: number;
     overdueCount: number;
+    hiddenCount: number;
 }
 
 export const useCardStore = defineStore('cards', () => {
@@ -36,10 +37,19 @@ export const useCardStore = defineStore('cards', () => {
 
     const isEmpty = computed(() => cards.value.length === 0);
 
+    const isCardHidden = (card: Card): boolean => {
+        return (
+            Boolean(card.isHiddenFromReview) || useSectionStore().isSectionHidden(card.sectionId)
+        );
+    };
+
     const dueCards = computed<Card[]>(() => {
         const hiddenIds = useSectionStore().hiddenSectionIds;
         return cards.value.filter(
-            (card) => !hiddenIds.has(card.sectionId) && isCardDueForRepetition(card, nowMs.value)
+            (card) =>
+                !card.isHiddenFromReview &&
+                !hiddenIds.has(card.sectionId) &&
+                isCardDueForRepetition(card, nowMs.value)
         );
     });
 
@@ -49,7 +59,10 @@ export const useCardStore = defineStore('cards', () => {
         const hiddenIds = useSectionStore().hiddenSectionIds;
         return cards.value
             .filter(
-                (card) => !hiddenIds.has(card.sectionId) && card.repeatInfo.level !== FIRST_LEVEL
+                (card) =>
+                    !card.isHiddenFromReview &&
+                    !hiddenIds.has(card.sectionId) &&
+                    card.repeatInfo.level !== FIRST_LEVEL
             )
             .sort((a, b) => a.repeatInfo.nextRepeat - b.repeatInfo.nextRepeat);
     });
@@ -68,10 +81,15 @@ export const useCardStore = defineStore('cards', () => {
         let total = 0;
         let newCount = 0;
         let overdueCount = 0;
+        let hiddenCount = 0;
 
         for (const card of cards.value) {
             if (card.sectionId !== sectionId) continue;
             total += 1;
+            if (card.isHiddenFromReview) {
+                hiddenCount += 1;
+                continue;
+            }
             if (card.repeatInfo.level === FIRST_LEVEL) {
                 newCount += 1;
             } else if (computeCardStatus(card, nowMs.value) === 'overdue') {
@@ -79,7 +97,15 @@ export const useCardStore = defineStore('cards', () => {
             }
         }
 
-        return { total, newCount, overdueCount };
+        return { total, newCount, overdueCount, hiddenCount };
+    };
+
+    const toggleCardHidden = async (cardId: string): Promise<Card | null> => {
+        const card = getCardById(cardId);
+        if (!card) return null;
+        return updateCard(cardId, {
+            isHiddenFromReview: !card.isHiddenFromReview,
+        });
     };
 
     const getCardStatus = (card: Card): CardStatus => {
@@ -283,6 +309,8 @@ export const useCardStore = defineStore('cards', () => {
         getCardsBySection,
         getSectionStats,
         getCardStatus,
+        isCardHidden,
+        toggleCardHidden,
         setCards,
         createCard,
         updateCard,

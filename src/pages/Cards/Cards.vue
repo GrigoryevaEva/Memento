@@ -32,8 +32,9 @@
     const sectionStats = computed(() => cardStore.getSectionStats(sectionId.value));
     const scheduledCount = computed(
         () =>
-            sectionCards.value.filter((card) => cardStore.getCardStatus(card) === 'scheduled')
-                .length
+            sectionCards.value.filter(
+                (card) => !card.isHiddenFromReview && cardStore.getCardStatus(card) === 'scheduled'
+            ).length
     );
     const sectionMasteryPercent = computed(() => {
         if (!sectionCards.value.length) return 0;
@@ -221,6 +222,12 @@
                                     class="pill ok"
                                 >
                                     По плану: {{ scheduledCount }}
+                                </span>
+                                <span
+                                    v-if="sectionStats.hiddenCount"
+                                    class="pill hero-neutral-pill"
+                                >
+                                    Скрыто: {{ sectionStats.hiddenCount }}
                                 </span>
                             </template>
                         </div>

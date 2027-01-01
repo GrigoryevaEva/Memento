@@ -88,6 +88,9 @@
         sectionStore.getSectionById(sectionId)?.name ?? 'Раздел';
 
     const getCardStatusPill = (card: Card) => {
+        if (cardStore.isCardHidden(card)) {
+            return { cls: 'muted-pill', label: 'Скрыта' };
+        }
         const status = cardStore.getCardStatus(card);
         if (status === 'overdue') return { cls: 'overdue', label: 'Просрочено' };
         if (status === 'ready') {
@@ -393,7 +396,13 @@
                                     </small>
                                 </div>
                                 <span
-                                    v-if="cardStore.getSectionStats(section.id).overdueCount"
+                                    v-if="section.isHiddenFromReview"
+                                    class="pill muted-pill"
+                                >
+                                    Скрыт
+                                </span>
+                                <span
+                                    v-else-if="cardStore.getSectionStats(section.id).overdueCount"
                                     class="pill overdue"
                                 >
                                     Просрочено:
@@ -597,5 +606,10 @@
     .cmd-retry-btn {
         padding: 7px 14px;
         font-size: 0.76rem;
+    }
+
+    .muted-pill {
+        color: var(--muted);
+        border-style: dashed;
     }
 </style>

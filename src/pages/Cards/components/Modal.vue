@@ -40,10 +40,16 @@
 
     const { isBackdropVisible, animateOpen, animateClose } = useFlipModal(dialogRef);
 
-    const formData = ref<{ name: string; text: string; initialLevel: CardLevel }>({
+    const formData = ref<{
+        name: string;
+        text: string;
+        initialLevel: CardLevel;
+        isHiddenFromReview: boolean;
+    }>({
         name: props.card?.name ?? '',
         text: props.card?.text ?? '',
         initialLevel: props.card?.repeatInfo.level ?? FIRST_LEVEL,
+        isHiddenFromReview: Boolean(props.card?.isHiddenFromReview),
     });
 
     const nameError = ref(false);
@@ -56,12 +62,18 @@
             nameError.value = false;
             textError.value = false;
             if (type === 'create') {
-                formData.value = { name: '', text: '', initialLevel: FIRST_LEVEL };
+                formData.value = {
+                    name: '',
+                    text: '',
+                    initialLevel: FIRST_LEVEL,
+                    isHiddenFromReview: false,
+                };
             } else {
                 formData.value = {
                     name: card?.name ?? '',
                     text: card?.text ?? '',
                     initialLevel: card?.repeatInfo.level ?? FIRST_LEVEL,
+                    isHiddenFromReview: Boolean(card?.isHiddenFromReview),
                 };
             }
         }
@@ -99,7 +111,12 @@
         nameError.value = false;
         textError.value = false;
         animateClose(() => {
-            formData.value = { name: '', text: '', initialLevel: FIRST_LEVEL };
+            formData.value = {
+                name: '',
+                text: '',
+                initialLevel: FIRST_LEVEL,
+                isHiddenFromReview: false,
+            };
             props.whenClose();
         });
     };
@@ -121,10 +138,15 @@
                 sectionId: props.sectionId,
                 name,
                 text,
+                isHiddenFromReview: formData.value.isHiddenFromReview,
                 repeatInfo: buildInitialRepeatInfo(formData.value.initialLevel, Date.now()),
             });
         } else if (props.card) {
-            result = await cardStore.updateCard(props.card.id, { name, text });
+            result = await cardStore.updateCard(props.card.id, {
+                name,
+                text,
+                isHiddenFromReview: formData.value.isHiddenFromReview,
+            });
         }
 
         if (result) {
@@ -243,6 +265,24 @@
                     <p class="stage-hint">{{ initialLevelHint }}</p>
                 </div>
 
+                <div class="f-row">
+                    <label class="toggle-row">
+                        <input
+                            v-model="formData.isHiddenFromReview"
+                            type="checkbox"
+                            class="toggle-checkbox"
+                            :disabled="cardStore.isSubmitting"
+                        />
+                        <span
+                            class="toggle-track"
+                            aria-hidden="true"
+                        >
+                            <span class="toggle-knob" />
+                        </span>
+                        <span class="toggle-label">Скрыть карточку от повторения</span>
+                    </label>
+                </div>
+
                 <div class="dialog-actions">
                     <button
                         type="submit"
@@ -331,6 +371,63 @@
         color: var(--muted);
         font-size: 0.78rem;
         line-height: 1.4;
+    }
+
+    .toggle-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 2px;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .toggle-checkbox {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .toggle-track {
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        width: 40px;
+        height: 22px;
+        padding: 2px;
+        background: var(--canvas);
+        border: 2px solid var(--border);
+        border-radius: 999px;
+        transition: background-color 0.2s ease;
+    }
+
+    .toggle-knob {
+        width: 14px;
+        height: 14px;
+        background: var(--ink);
+        border-radius: 50%;
+        transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .toggle-checkbox:checked + .toggle-track {
+        background: var(--accent-3);
+
+        .toggle-knob {
+            background: var(--on-accent-3);
+            transform: translateX(18px);
+        }
+    }
+
+    .toggle-label {
+        color: var(--ink);
+        font-family: var(--ui);
+        font-size: 0.86rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        text-transform: none;
     }
 
     @media (max-width: 768px) {

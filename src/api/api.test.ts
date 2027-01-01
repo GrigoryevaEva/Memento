@@ -6,6 +6,7 @@ import {
     mapCardFromDTO,
     mapCreateCardToDTO,
     mapSectionsWithCardsFromDTO,
+    mapUpdateCardToDTO,
     normalizeSectionColor,
     setUnauthorizedHandler,
     toApiTimestamp,
@@ -62,6 +63,7 @@ describe('API mappers', () => {
                 text: 'Привет',
                 createdAt: 1_770_000_000_000,
                 forgetCount: 1,
+                isHiddenFromReview: false,
                 repeatInfo: { level: 2, nextRepeat: 1_770_100_000_000 },
             },
         ]);
@@ -72,6 +74,7 @@ describe('API mappers', () => {
             sectionId: 's1',
             name: 'Card',
             text: 'Body',
+            isHiddenFromReview: true,
             repeatInfo: { level: 1, nextRepeat: 1_770_000_000_000 },
         });
 
@@ -80,7 +83,12 @@ describe('API mappers', () => {
             name: 'Card',
             text: 'Body',
             forget_count: 0,
+            is_hidden_from_review: true,
             repeat_info: { level: 1, next_repeat_at: 1_770_000_000 },
+        });
+
+        expect(mapUpdateCardToDTO({ isHiddenFromReview: false })).toEqual({
+            is_hidden_from_review: false,
         });
     });
 
