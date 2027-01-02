@@ -102,11 +102,6 @@
                 aria-hidden="true"
             />
             <div class="hero-inner">
-                <div class="hero-top-row">
-                    <span class="hero-tag">ПРОФИЛЬ · MEMENTO</span>
-                    <span class="hero-version">v{{ currentVersion }}</span>
-                </div>
-
                 <div class="hero-identity">
                     <div class="hero-user-row">
                         <div
@@ -116,6 +111,7 @@
                             {{ userInitial }}
                         </div>
                         <h1 class="hero-email">{{ userEmail }}</h1>
+                        <span class="hero-version">v{{ currentVersion }}</span>
                     </div>
 
                     <div class="hero-stats">
@@ -127,7 +123,7 @@
                             <span class="stat-label">Карточек:</span>
                             <span class="stat-val">{{ cardsCount }}</span>
                         </span>
-                        <span class="stat-chip stat-red">
+                        <span class="stat-chip stat-ok">
                             <span class="stat-label">К повтору:</span>
                             <span class="stat-val">{{ dueCount }}</span>
                         </span>
@@ -543,28 +539,10 @@
         padding: 18px 20px 20px;
     }
 
-    .hero-top-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .hero-tag {
-        display: inline-flex;
-        align-items: center;
-        padding: 3px 10px;
-        color: var(--on-accent-2);
-        font-family: var(--mono);
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        background: var(--accent-2);
-        border: 2px solid #111214;
-        border-radius: 7px;
-    }
-
     .hero-version {
+        flex-shrink: 0;
+        align-self: flex-start;
+        margin-left: auto;
         padding: 3px 10px;
         color: var(--on-accent-1);
         font-family: var(--mono);
@@ -642,9 +620,9 @@
             background: var(--accent-3);
         }
 
-        &.stat-red {
-            color: var(--on-accent-2);
-            background: var(--accent-2);
+        &.stat-ok {
+            color: var(--on-ok);
+            background: var(--ok);
         }
     }
 
