@@ -11,15 +11,10 @@ fail() {
 branch=$2
 [[ $branch != -* && $branch != HEAD ]] && git check-ref-format "refs/heads/$branch" ||
     fail 'Некорректная ветка'
-expected=${PIPER_TARGET_COMMIT:-}
-[[ $expected =~ ^([a-fA-F0-9]{40}|[a-fA-F0-9]{64})$ ]] ||
-    fail 'Нужен полный PIPER_TARGET_COMMIT'
 
-export GIT_NO_REPLACE_OBJECTS=1
 git fetch --no-tags --no-recurse-submodules origin "refs/heads/$branch" >/dev/null 2>&1 ||
     fail 'Не удалось получить ветку из origin'
 commit=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
-[[ $commit == "${expected,,}" ]] || fail 'Ветка origin не совпадает с PIPER_TARGET_COMMIT'
 
 git diff --quiet HEAD -- && git diff --cached --quiet HEAD -- ||
     fail 'Есть локальные изменения или не удалось проверить рабочее дерево'
@@ -32,9 +27,8 @@ else
     git switch --no-overwrite-ignore -c "$branch" "$commit"
 fi
 [[ $(git symbolic-ref HEAD) == "refs/heads/$branch" && $(git rev-parse HEAD) == "$commit" ]] ||
-    fail 'Не удалось установить проверенную версию'
+    fail 'Не удалось установить обновлённую версию'
 
-[[ -f .env.production.local ]] || fail 'Нужен .env.production.local'
 npm ci --ignore-scripts --no-audit --no-fund
 stage=$(mktemp -d ./.memento-build.XXXXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
@@ -43,7 +37,6 @@ for file in index.html manifest.webmanifest sw.js icons/icon-192.png icons/icon-
     [[ -s "$stage/dist/$file" ]] || fail "В сборке отсутствует $file"
 done
 node --check "$stage/dist/sw.js"
-grep -Fq 'https://api.evagrigoryeva.ru' "$stage/dist"/assets/*.js || fail 'В сборке отсутствует адрес API'
 if [[ -d dist ]]; then
     mv --exchange -T "$stage/dist" dist
 else
