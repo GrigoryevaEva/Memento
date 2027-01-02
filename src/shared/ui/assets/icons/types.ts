@@ -20,4 +20,5 @@ export type TIconName =
     | 'logout'
     | 'briefcase'
     | 'brain'
-    | 'eye';
+    | 'eye'
+    | 'user';

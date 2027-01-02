@@ -38,11 +38,11 @@ async function assertHeaderAndDockLocked(page: Page) {
     const header = page.locator('.brand-masthead');
     const headerBox = await header.boundingBox();
     const dockBox = await page.locator('.mobile-bottom-dock').boundingBox();
-    const themeToggleBox = await page.locator('.theme-toggle').boundingBox();
+    const searchBtnBox = await page.locator('#mobileSearchTrigger').boundingBox();
 
     expect(headerBox).not.toBeNull();
     expect(dockBox).not.toBeNull();
-    expect(themeToggleBox).not.toBeNull();
+    expect(searchBtnBox).not.toBeNull();
     expect(Math.abs(headerBox!.y)).toBeLessThanOrEqual(1);
 
     // Header must not overflow horizontally internally
@@ -52,17 +52,13 @@ async function assertHeaderAndDockLocked(page: Page) {
     }));
     expect(headerOverflow.scrollWidth).toBeLessThanOrEqual(headerOverflow.clientWidth);
 
+    // Authenticated mobile header is decluttered: bell, theme toggle, and logout live in Profile
+    await expect(page.locator('#notificationsTrigger')).toBeHidden();
+    await expect(page.locator('.theme-toggle')).toBeHidden();
+    await expect(page.locator('.mobile-logout-btn')).toBeHidden();
+
     // Rightmost visible header button (+ 3px shadow) must fit with >= 8px margin
-    const logoutBtn = page.locator('.mobile-logout-btn');
-    if (await logoutBtn.isVisible()) {
-        const logoutBox = await logoutBtn.boundingBox();
-        expect(logoutBox).not.toBeNull();
-        expect(logoutBox!.x + logoutBox!.width + 3).toBeLessThanOrEqual(viewport.width - 8);
-    } else {
-        expect(themeToggleBox!.x + themeToggleBox!.width + 3).toBeLessThanOrEqual(
-            viewport.width - 8
-        );
-    }
+    expect(searchBtnBox!.x + searchBtnBox!.width + 3).toBeLessThanOrEqual(viewport.width - 8);
 
     // Floating dock capsule must have side and bottom insets from viewport edges
     const leftInset = dockBox!.x;
@@ -155,8 +151,9 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         await expect(page.locator('.mobile-bottom-dock')).toBeVisible();
         expect(await getThemeColor()).toBe('#fffdf9');
 
-        // 2. Toggle to dark theme -> theme-color switches to dark --surface
-        await page.locator('.theme-toggle').click();
+        // 2. Toggle to dark theme via Profile -> theme-color switches to dark --surface
+        await page.locator('.mobile-bottom-dock a[href="/profile"]').click();
+        await page.locator('.profile-theme-btn').click();
         await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
         expect(await getThemeColor()).toBe('#222631');
 
@@ -393,24 +390,15 @@ test.describe('Mobile browser layout & UX regression suite', () => {
 
         await page.locator('.dialog-head .close-btn').click();
 
-        // 2. Notification settings modal handles error state, retries, and fits mobile viewport
-        await page.locator('#notificationsTrigger').click();
+        // 2. Notification settings inside Profile handle error state, retry, and omit technical terms
+        await page.locator('.mobile-bottom-dock a[href="/profile"]').click();
         await expect(page.locator('.notif-state-title')).toContainText('Не удалось загрузить');
         await page.locator('.notif-state .primary-btn').click();
 
         await expect(page.locator('.notif-body')).toBeVisible();
-        await expect(page.locator('.notif-modal')).not.toContainText('VAPID');
-        await expect(page.locator('.notif-modal')).not.toContainText('.ics');
-
-        const notifFits = await page.locator('.notif-modal').evaluate((el) => {
-            const rect = el.getBoundingClientRect();
-            return {
-                fitsViewport: rect.height <= window.innerHeight,
-                noInnerOverflow: el.scrollHeight <= el.clientHeight + 2,
-            };
-        });
-        expect(notifFits.fitsViewport).toBe(true);
-        expect(notifFits.noInnerOverflow).toBe(true);
+        await expect(page.locator('.profile-page')).not.toContainText('VAPID');
+        await expect(page.locator('.profile-page')).not.toContainText('.ics');
+        await assertNoHorizontalOverflow(page);
     });
 
     test('empty cards page hides header button and allows creating card with non-zero initial stage', async ({
@@ -657,5 +645,81 @@ test.describe('Mobile browser layout & UX regression suite', () => {
         await expect(page.locator('#cardName')).toBeVisible();
         expect(await getFontSizePx('#cardName')).toBeGreaterThanOrEqual(16);
         expect(await getFontSizePx('#cardText')).toBeGreaterThanOrEqual(16);
+    });
+
+    test('profile page shows update dot + banner on new version, author links, standalone logout, and one-time release notes modal', async ({
+        page,
+    }) => {
+        await page.route('**/api/auth/me', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(MOCK_USER),
+            })
+        );
+        await page.route('**/api/section', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify([]),
+            })
+        );
+        await page.route('**/api/notifications/settings', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify(MOCK_NOTIFICATION_SETTINGS),
+            })
+        );
+        await page.route('**/version.json*', (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    version: '9.9.9',
+                    highlights: ['Новая страница профиля', 'Проверка обновлений'],
+                }),
+            })
+        );
+
+        // Simulate upgrading from an older version to trigger one-time release notes modal
+        await page.addInitScript(() => {
+            window.localStorage.setItem('memento-last-seen-version', '0.1.0');
+        });
+
+        await page.goto('/');
+
+        // 1. One-time dismissible release notes modal opens and fits inside mobile viewport
+        const releaseModal = page.locator('.release-modal');
+        await expect(releaseModal).toBeVisible();
+        const modalFits = await releaseModal.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.height <= window.innerHeight;
+        });
+        expect(modalFits).toBe(true);
+
+        await page.locator('.release-close-btn').click();
+        await expect(releaseModal).toHaveCount(0);
+
+        // 2. Red update dot appears on the 4th tab (Profile) in mobile dock
+        await expect(page.locator('.mobile-bottom-dock .mobile-nav-btn')).toHaveCount(4);
+        await expect(page.locator('.mobile-bottom-dock .mobile-dot')).toBeVisible();
+
+        // 3. Opening Profile immediately explains the indicator with top update banner
+        await page.locator('.mobile-bottom-dock a[href="/profile"]').click();
+        await expect(page.locator('.update-banner')).toBeVisible();
+        await expect(page.locator('.update-banner-btn')).toContainText('v9.9.9');
+        await expect(page.locator('.hero-email')).toHaveText(MOCK_USER.email);
+        await expect(page.locator('.profile-page')).not.toContainText('.ics');
+        await expect(page.locator('a[href="https://github.com/GrigoryevaEva"]')).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+        await assertHeaderAndDockLocked(page);
+
+        // 4. Standalone logout button at the bottom opens confirmation dialog
+        await page.locator('.profile-logout-btn').scrollIntoViewIfNeeded();
+        await page.locator('.profile-logout-btn').click();
+        await expect(page.locator('.logout-confirm-box')).toBeVisible();
+        await page.locator('.logout-close-btn').click();
+        await expect(page.locator('.logout-confirm-box')).toHaveCount(0);
     });
 });

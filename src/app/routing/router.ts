@@ -1,6 +1,7 @@
 import Auth from '@pages/Auth/Auth.vue';
 import Cards from '@pages/Cards/Cards.vue';
 import Plan from '@pages/Plan/Plan.vue';
+import Profile from '@pages/Profile/Profile.vue';
 import Repetition from '@pages/Repetition/Repetition.vue';
 import Sections from '@pages/Sections/Sections.vue';
 
@@ -8,7 +9,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { useAuthStore, useSectionStore } from '@/stores';
 
-import { AUTH_PATH, HOME_PATH, PLAN_PATH, REPETITION_PATH } from './constants';
+import { AUTH_PATH, HOME_PATH, PLAN_PATH, PROFILE_PATH, REPETITION_PATH } from './constants';
 
 export const routes: RouteRecordRaw[] = [
     {
@@ -39,6 +40,12 @@ export const routes: RouteRecordRaw[] = [
         path: PLAN_PATH,
         name: 'plan',
         component: Plan,
+        meta: { requiresAuth: true },
+    },
+    {
+        path: PROFILE_PATH,
+        name: 'profile',
+        component: Profile,
         meta: { requiresAuth: true },
     },
     {

@@ -62,4 +62,30 @@ describe('App router auth & section guards', () => {
         expect(router.currentRoute.value.path).toBe('/');
         expect(useSectionStore().hasSection('s1')).toBe(true);
     });
+
+    it('preserves /profile route when authenticated and redirects guests to /login', async () => {
+        vi.spyOn(AuthApi, 'me').mockResolvedValueOnce({
+            id: 'u1',
+            email: 'eva@example.com',
+            createdAt: 1_750_000_000_000,
+        });
+        vi.spyOn(SectionApi, 'getSections').mockResolvedValueOnce({
+            sections: [],
+            cards: [],
+        });
+
+        const authedRouter = createAppRouter(createMemoryHistory());
+        await authedRouter.push('/profile');
+        await authedRouter.isReady();
+        expect(authedRouter.currentRoute.value.path).toBe('/profile');
+
+        setActivePinia(createPinia());
+        vi.spyOn(AuthApi, 'me').mockRejectedValueOnce(new Error('Unauthorized'));
+
+        const guestRouter = createAppRouter(createMemoryHistory());
+        await guestRouter.push('/profile');
+        await guestRouter.isReady();
+        expect(guestRouter.currentRoute.value.path).toBe('/login');
+        expect(guestRouter.currentRoute.value.query.redirect).toBe('/profile');
+    });
 });

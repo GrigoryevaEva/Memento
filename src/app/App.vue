@@ -5,12 +5,13 @@
     import CommandPalette from '@/shared/ui/components/CommandPalette.vue';
     import DataStateCard from '@/shared/ui/components/DataStateCard.vue';
     import NotificationSettingsModal from '@/shared/ui/components/NotificationSettingsModal.vue';
+    import ReleaseNotesModal from '@/shared/ui/components/ReleaseNotesModal.vue';
     import ToastContainer from '@/shared/ui/components/ToastContainer.vue';
 
-    import { useTheme } from '@/composables';
+    import { useAppUpdate, useTheme } from '@/composables';
     import { useAuthStore, useCardStore, useSectionStore } from '@/stores';
 
-    import { AUTH_PATH, HOME_PATH } from './routing/constants';
+    import { AUTH_PATH, HOME_PATH, PROFILE_PATH } from './routing/constants';
     import Navigation from './routing/Navigation.vue';
 
     const route = useRoute();
@@ -19,6 +20,8 @@
     const cardStore = useCardStore();
     const sectionStore = useSectionStore();
     const { isDark, initTheme, syncThemeColor, toggleTheme } = useTheme();
+    const { initUpdateChecks } = useAppUpdate();
+    let stopUpdateChecks: (() => void) | null = null;
 
     const isShellReady = computed(() => authStore.isInitialized && !authStore.bootstrapError);
     const showAuthShell = computed(() => isShellReady.value && authStore.isAuthenticated);
@@ -70,6 +73,12 @@
         triggerEl: guestInfoTriggerEl,
     });
 
+    const handleRequestLogout = () => {
+        isLogoutConfirmOpen.value = true;
+    };
+
+    provide('requestLogout', handleRequestLogout);
+
     const handleOpenGuestInfo = (e: MouseEvent) => {
         guestInfoTriggerEl.value = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
         guestInfoTriggerSeq.value += 1;
@@ -96,6 +105,7 @@
 
     onMounted(() => {
         initTheme();
+        stopUpdateChecks = initUpdateChecks();
         authStore.bindUnauthorizedHandler(() => {
             if (router.currentRoute.value.path !== AUTH_PATH) {
                 void router.push(AUTH_PATH);
@@ -115,6 +125,8 @@
     });
 
     onBeforeUnmount(() => {
+        stopUpdateChecks?.();
+        stopUpdateChecks = null;
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('scroll', updateScrollTopVisibility);
         window.removeEventListener('pagehide', flushAllPendingDeletes);
@@ -125,10 +137,6 @@
         if (authStore.isAuthenticated) {
             void router.push(HOME_PATH);
         }
-    };
-
-    const handleRequestLogout = () => {
-        isLogoutConfirmOpen.value = true;
     };
 
     const handleCancelLogout = () => {
@@ -430,12 +438,14 @@
                         class="user-pill"
                         title="Профиль и выход"
                     >
-                        <span
+                        <RouterLink
                             v-if="authStore.email"
+                            :to="PROFILE_PATH"
                             class="user-email"
+                            title="Открыть профиль"
                         >
                             {{ authStore.email }}
-                        </span>
+                        </RouterLink>
                         <button
                             type="button"
                             class="logout-icon-btn"
@@ -591,6 +601,8 @@
             v-if="showAuthShell"
             ref="notificationModalRef"
         />
+
+        <ReleaseNotesModal v-if="showAuthShell" />
 
         <ToastContainer />
     </div>
@@ -866,9 +878,16 @@
         font-family: var(--mono);
         font-size: 0.69rem;
         font-weight: 700;
+        text-decoration: none;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                color: var(--ink);
+            }
+        }
     }
 
     .logout-icon-btn {
@@ -1139,7 +1158,12 @@
         }
 
         .mobile-logout-btn {
-            display: grid;
+            display: none;
+        }
+
+        .has-auth-dock .notif-icon-btn,
+        .has-auth-dock .theme-toggle {
+            display: none;
         }
 
         .brand-masthead {

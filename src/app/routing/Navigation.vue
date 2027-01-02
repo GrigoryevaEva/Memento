@@ -2,9 +2,10 @@
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { useRoute } from 'vue-router';
 
+    import { useAppUpdate } from '@/composables';
     import { useCardStore } from '@/stores';
 
-    import { HOME_PATH, navItems, PLAN_PATH, REPETITION_PATH } from './constants';
+    import { HOME_PATH, navItems, PLAN_PATH, PROFILE_PATH, REPETITION_PATH } from './constants';
 
     interface Props {
         mobile?: boolean;
@@ -16,6 +17,7 @@
 
     const route = useRoute();
     const cardStore = useCardStore();
+    const { hasUpdate } = useAppUpdate();
 
     const dockRef = ref<HTMLElement | null>(null);
     const indicatorRef = ref<HTMLElement | null>(null);
@@ -74,7 +76,7 @@
     const handleResize = () => updateIndicator(true);
 
     watch(
-        () => [route.path, dueCount.value] as const,
+        () => [route.path, dueCount.value, hasUpdate.value] as const,
         async () => {
             await nextTick();
             updateIndicator(false);
@@ -119,7 +121,13 @@
             class="nav-pill"
             :class="{ active: isActive(item.path) }"
         >
-            {{ getDesktopLabel(item.path, index, item.name) }}
+            <span>{{ getDesktopLabel(item.path, index, item.name) }}</span>
+            <span
+                v-if="item.path === PROFILE_PATH && hasUpdate"
+                class="update-dot desktop-dot"
+                title="Доступно обновление"
+                aria-label="Доступно обновление"
+            />
         </RouterLink>
     </nav>
 
@@ -143,6 +151,12 @@
                 class="mobile-nav-btn"
                 :class="{ active: isActive(item.path) }"
             >
+                <span
+                    v-if="item.path === PROFILE_PATH && hasUpdate"
+                    class="update-dot mobile-dot"
+                    title="Доступно обновление"
+                    aria-label="Доступно обновление"
+                />
                 <svg
                     v-if="item.path === HOME_PATH"
                     width="18"
@@ -206,6 +220,25 @@
                         y2="10"
                     />
                 </svg>
+                <svg
+                    v-else-if="item.path === PROFILE_PATH"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle
+                        cx="12"
+                        cy="7"
+                        r="4"
+                    />
+                </svg>
                 <span>{{ getMobileLabel(item.path, item.name) }}</span>
             </RouterLink>
         </div>
@@ -243,6 +276,9 @@
     .nav-pill {
         position: relative;
         z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         padding: 8px 15px;
         color: var(--ink);
         font-family: var(--mono);
@@ -258,6 +294,36 @@
 
         &.active {
             color: var(--on-accent-3);
+        }
+    }
+
+    .update-dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        background: var(--accent-2);
+        border: 1.5px solid var(--border);
+        border-radius: 50%;
+        animation: update-dot-pulse 1.8s ease-in-out infinite;
+    }
+
+    .mobile-dot {
+        position: absolute;
+        top: 5px;
+        right: 14px;
+        width: 10px;
+        height: 10px;
+        box-shadow: 0 0 0 2px var(--surface);
+    }
+
+    @keyframes update-dot-pulse {
+        0%,
+        100% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.22);
         }
     }
 
@@ -282,7 +348,7 @@
     .mobile-dock-inner {
         position: relative;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, 1fr);
         gap: 4px;
     }
 
@@ -313,10 +379,10 @@
         align-items: center;
         justify-content: center;
         gap: 3px;
-        padding: 8px 4px;
+        padding: 8px 2px;
         color: var(--ink);
         font-family: var(--mono);
-        font-size: 0.62rem;
+        font-size: 0.6rem;
         font-weight: 700;
         text-transform: uppercase;
         background: transparent;

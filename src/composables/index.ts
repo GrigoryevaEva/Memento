@@ -1,3 +1,4 @@
+export * from './useAppUpdate';
 export * from './useBreakpoints';
 export * from './useFlipModal';
 export * from './useModalController';
