@@ -107,40 +107,87 @@
                     <span class="hero-version">v{{ currentVersion }}</span>
                 </div>
 
-                <div class="hero-user-row">
-                    <div
-                        class="hero-avatar"
-                        aria-hidden="true"
-                    >
-                        {{ userInitial }}
-                    </div>
-                    <div class="hero-user-info">
-                        <h1 class="hero-email">{{ userEmail }}</h1>
-                        <div class="hero-stats">
-                            <span class="stat-chip stat-neutral">
-                                Разделов: {{ sectionsCount }}
-                            </span>
-                            <span class="stat-chip stat-lime"> Карточек: {{ cardsCount }} </span>
-                            <span
-                                class="stat-chip"
-                                :class="dueCount > 0 ? 'stat-red' : 'stat-neutral'"
-                            >
-                                К повтору: {{ dueCount }}
-                            </span>
+                <div class="hero-identity">
+                    <div class="hero-user-row">
+                        <div
+                            class="hero-avatar"
+                            aria-hidden="true"
+                        >
+                            {{ userInitial }}
                         </div>
+                        <h1 class="hero-email">{{ userEmail }}</h1>
+                    </div>
+
+                    <div class="hero-stats">
+                        <span class="stat-chip stat-yellow">
+                            <span class="stat-label">Разделов:</span>
+                            <span class="stat-val">{{ sectionsCount }}</span>
+                        </span>
+                        <span class="stat-chip stat-lime">
+                            <span class="stat-label">Карточек:</span>
+                            <span class="stat-val">{{ cardsCount }}</span>
+                        </span>
+                        <span class="stat-chip stat-red">
+                            <span class="stat-label">К повтору:</span>
+                            <span class="stat-val">{{ dueCount }}</span>
+                        </span>
                     </div>
                 </div>
 
                 <div class="hero-app-actions">
+                    <div class="hero-update-buttons">
+                        <button
+                            type="button"
+                            class="hero-action-btn is-accent is-primary-mobile"
+                            :disabled="isChecking || isUpdating"
+                            @click="handleCheckUpdates"
+                        >
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.4"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <polyline points="23 4 23 10 17 10" />
+                                <polyline points="1 20 1 14 7 14" />
+                                <path
+                                    d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"
+                                />
+                            </svg>
+                            <span>{{ isChecking ? 'Проверяем…' : 'Проверить обновления' }}</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="hero-action-btn"
+                            :disabled="isUpdating"
+                            @click="handleApplyUpdate"
+                        >
+                            <span>{{ isUpdating ? 'Сбрасываем…' : 'Сбросить кэш' }}</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="hero-action-btn"
+                            @click="openReleaseNotes"
+                        >
+                            <span>Что нового</span>
+                        </button>
+                    </div>
+
                     <button
                         type="button"
-                        class="hero-action-btn is-accent"
-                        :disabled="isChecking || isUpdating"
-                        @click="handleCheckUpdates"
+                        class="hero-logout-btn"
+                        @click="handleLogoutClick"
                     >
                         <svg
-                            width="14"
-                            height="14"
+                            width="15"
+                            height="15"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
@@ -149,30 +196,16 @@
                             stroke-linejoin="round"
                             aria-hidden="true"
                         >
-                            <polyline points="23 4 23 10 17 10" />
-                            <polyline points="1 20 1 14 7 14" />
-                            <path
-                                d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line
+                                x1="21"
+                                y1="12"
+                                x2="9"
+                                y2="12"
                             />
                         </svg>
-                        <span>{{ isChecking ? 'Проверяем…' : 'Проверить обновления' }}</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        class="hero-action-btn"
-                        :disabled="isUpdating"
-                        @click="handleApplyUpdate"
-                    >
-                        <span>{{ isUpdating ? 'Сбрасываем…' : 'Сбросить кэш' }}</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        class="hero-action-btn"
-                        @click="openReleaseNotes"
-                    >
-                        <span>Что нового</span>
+                        <span>Выйти из аккаунта</span>
                     </button>
                 </div>
             </div>
@@ -290,7 +323,7 @@
                     </div>
                 </article>
 
-                <article class="spine-card">
+                <article class="spine-card card-about">
                     <div
                         class="spine-rail spine-purple"
                         aria-hidden="true"
@@ -542,41 +575,42 @@
         border-radius: 999px;
     }
 
+    .hero-identity {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
     .hero-user-row {
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: 14px;
+        min-width: 0;
     }
 
     .hero-avatar {
         display: grid;
         place-items: center;
         flex-shrink: 0;
-        width: 56px;
-        height: 56px;
+        width: 52px;
+        height: 52px;
         color: var(--on-accent-3);
         font-family: var(--display);
-        font-size: 1.45rem;
+        font-size: 1.35rem;
         font-weight: 900;
         background: var(--accent-3);
         border: 2px solid #111214;
         border-radius: 14px;
     }
 
-    .hero-user-info {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        min-width: 0;
-    }
-
     .hero-email {
+        min-width: 0;
         margin: 0;
         font-family: var(--display);
-        font-size: clamp(1rem, 2.2vw, 1.4rem);
+        font-size: clamp(1rem, 2.2vw, 1.35rem);
         font-weight: 900;
         line-height: 1.2;
-        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .hero-stats {
@@ -587,17 +621,20 @@
 
     .stat-chip {
         display: inline-flex;
+        justify-content: center;
         align-items: center;
-        padding: 3px 10px;
+        gap: 5px;
+        padding: 4px 11px;
         font-family: var(--mono);
-        font-size: 0.72rem;
+        font-size: 0.74rem;
         font-weight: 700;
         border: 2px solid #111214;
         border-radius: 8px;
+        white-space: nowrap;
 
-        &.stat-neutral {
-            color: #111214;
-            background: #fffdf9;
+        &.stat-yellow {
+            color: var(--sp-yellow-ink);
+            background: var(--sp-yellow);
         }
 
         &.stat-lime {
@@ -614,13 +651,22 @@
     .hero-app-actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
         padding-top: 12px;
         border-top: 1.5px dashed rgb(255 255 255 / 18%);
     }
 
+    .hero-update-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
     .hero-action-btn {
         display: inline-flex;
+        justify-content: center;
         align-items: center;
         gap: 6px;
         padding: 8px 13px;
@@ -654,6 +700,40 @@
         }
     }
 
+    .hero-logout-btn {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        gap: 7px;
+        margin-left: auto;
+        padding: 8px 14px;
+        color: var(--on-accent-2);
+        font-family: var(--ui);
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        background: var(--accent-2);
+        border: 2px solid #111214;
+        border-radius: 10px;
+        box-shadow: 3px 3px 0 #111214;
+        transition:
+            transform 0.14s ease,
+            box-shadow 0.14s ease;
+        cursor: pointer;
+
+        @media (hover: hover) and (pointer: fine) {
+            &:hover {
+                box-shadow: 4px 4px 0 #111214;
+                transform: translate(-1px, -1px);
+            }
+        }
+
+        &:active {
+            box-shadow: 1px 1px 0 #111214;
+            transform: translate(1px, 1px);
+        }
+    }
+
     /* Section Heading */
     .section-heading-row {
         display: flex;
@@ -673,14 +753,16 @@
     .profile-grid {
         display: grid;
         grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-        align-items: start;
+        align-items: stretch;
         gap: 18px;
     }
 
     .profile-side-col {
         display: flex;
         flex-direction: column;
+        justify-content: space-between;
         gap: 18px;
+        height: 100%;
     }
 
     .spine-card {
@@ -690,6 +772,10 @@
         border-radius: 16px;
         box-shadow: 5px 5px 0 var(--shadow);
         overflow: hidden;
+    }
+
+    .card-about {
+        flex: 1 1 auto;
     }
 
     .spine-rail {
@@ -816,6 +902,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
+        margin-top: auto;
     }
 
     .project-link-btn {
@@ -846,9 +933,9 @@
         }
     }
 
-    /* Standalone Logout Button (no card wrapper) */
+    /* Standalone Logout Button (mobile only; desktop logout lives inside hero) */
     .logout-footer {
-        display: flex;
+        display: none;
         justify-content: center;
         padding-top: 6px;
     }
@@ -858,7 +945,7 @@
         justify-content: center;
         align-items: center;
         gap: 8px;
-        min-width: 220px;
+        width: 100%;
         padding: 12px 22px;
         color: var(--on-accent-2);
         font-family: var(--ui);
@@ -874,13 +961,6 @@
             box-shadow 0.14s ease;
         cursor: pointer;
 
-        @media (hover: hover) and (pointer: fine) {
-            &:hover {
-                box-shadow: 5px 5px 0 var(--shadow);
-                transform: translate(-1px, -1px);
-            }
-        }
-
         &:active {
             box-shadow: 2px 2px 0 var(--shadow);
             transform: translate(1px, 1px);
@@ -890,6 +970,10 @@
     @media (max-width: 900px) {
         .profile-grid {
             grid-template-columns: 1fr;
+        }
+
+        .card-about {
+            flex: 0 0 auto;
         }
     }
 
@@ -909,13 +993,74 @@
         }
 
         .hero-inner {
+            gap: 14px;
             padding: 14px 16px 16px;
         }
 
+        .hero-user-row {
+            gap: 12px;
+        }
+
         .hero-avatar {
-            width: 48px;
-            height: 48px;
-            font-size: 1.25rem;
+            width: 44px;
+            height: 44px;
+            font-size: 1.15rem;
+            border-radius: 12px;
+        }
+
+        .hero-email {
+            font-size: 0.92rem;
+            line-height: 1.25;
+        }
+
+        .hero-stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .stat-chip {
+            flex-direction: column;
+            gap: 1px;
+            padding: 6px 4px;
+            font-size: 0.66rem;
+            line-height: 1.2;
+        }
+
+        .stat-val {
+            font-family: var(--display);
+            font-size: 0.92rem;
+            font-weight: 900;
+        }
+
+        .hero-app-actions {
+            display: block;
+            padding-top: 12px;
+        }
+
+        .hero-update-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            width: 100%;
+        }
+
+        .hero-action-btn {
+            width: 100%;
+            padding: 9px 10px;
+            font-size: 0.76rem;
+
+            &.is-primary-mobile {
+                grid-column: 1 / -1;
+            }
+        }
+
+        .hero-logout-btn {
+            display: none;
+        }
+
+        .logout-footer {
+            display: flex;
         }
 
         .spine-rail {
@@ -925,10 +1070,6 @@
 
         .spine-body {
             padding: 14px;
-        }
-
-        .profile-logout-btn {
-            width: 100%;
         }
     }
 </style>
