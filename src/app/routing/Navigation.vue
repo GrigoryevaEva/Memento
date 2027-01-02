@@ -284,6 +284,7 @@
         font-family: var(--mono);
         font-size: 0.74rem;
         font-weight: 700;
+        line-height: 1;
         text-transform: uppercase;
         background: transparent;
         border: none;
@@ -299,12 +300,18 @@
 
     .update-dot {
         display: inline-block;
+        flex-shrink: 0;
         width: 9px;
         height: 9px;
         background: var(--accent-2);
         border: 1.5px solid var(--border);
         border-radius: 50%;
         animation: update-dot-pulse 1.8s ease-in-out infinite;
+    }
+
+    .desktop-dot {
+        position: relative;
+        top: -0.5px;
     }
 
     .mobile-dot {
