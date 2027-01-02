@@ -38,12 +38,24 @@
       <img src="docs/assets/screenshots/plan.png" alt="План и календарь" />
     </td>
     <td width="50%">
-      <img src="docs/assets/screenshots/sections-dark.png" alt="Тёмная тема" />
+      <img src="docs/assets/screenshots/profile.png" alt="Профиль и настройки" />
     </td>
   </tr>
   <tr>
     <td align="center"><sub>План и календарь</sub></td>
+    <td align="center"><sub>Профиль и настройки</sub></td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screenshots/sections-dark.png" alt="Тёмная тема" />
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screenshots/auth.png" alt="Экран входа" />
+    </td>
+  </tr>
+  <tr>
     <td align="center"><sub>Тёмная тема</sub></td>
+    <td align="center"><sub>Экран входа</sub></td>
   </tr>
 </table>
 
@@ -51,17 +63,20 @@
 
 <table>
   <tr>
-    <td width="25%">
+    <td width="20%">
       <img src="docs/assets/screenshots/mobile-sections.png" alt="Мобильная версия — разделы" />
     </td>
-    <td width="25%">
+    <td width="20%">
       <img src="docs/assets/screenshots/mobile-cards.png" alt="Мобильная версия — карточки" />
     </td>
-    <td width="25%">
+    <td width="20%">
       <img src="docs/assets/screenshots/mobile-repetition.png" alt="Мобильная версия — повторение" />
     </td>
-    <td width="25%">
+    <td width="20%">
       <img src="docs/assets/screenshots/mobile-plan.png" alt="Мобильная версия — план" />
+    </td>
+    <td width="20%">
+      <img src="docs/assets/screenshots/mobile-profile.png" alt="Мобильная версия — профиль" />
     </td>
   </tr>
   <tr>
@@ -69,6 +84,7 @@
     <td align="center"><sub>Карточки</sub></td>
     <td align="center"><sub>Повторение</sub></td>
     <td align="center"><sub>План</sub></td>
+    <td align="center"><sub>Профиль</sub></td>
   </tr>
 </table>
 
